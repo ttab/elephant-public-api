@@ -143,12 +143,17 @@ type HubServiceClient interface {
 	GetArtifact(context.Context, *connect.Request[v1.GetArtifactRequest]) (*connect.Response[v1.GetArtifactResponse], error)
 	// GetArtifactVersion returns a specific version of an artifact including its manifest.
 	GetArtifactVersion(context.Context, *connect.Request[v1.GetArtifactVersionRequest]) (*connect.Response[v1.GetArtifactVersionResponse], error)
-	// GetArtifactAsset returns the contents of a specific asset file.
-	GetArtifactAsset(context.Context, *connect.Request[v1.GetArtifactAssetRequest]) (*connect.Response[v1.GetArtifactAssetResponse], error)
+	// GetArtifactAsset streams the contents of a specific asset file: the
+	// asset's metadata, then its bytes in chunks. An artifact or version the
+	// caller cannot see is answered NOT_FOUND, as one that does not exist.
+	GetArtifactAsset(context.Context, *connect.Request[v1.GetArtifactAssetRequest]) (*connect.ServerStreamForClient[v1.GetArtifactAssetResponse], error)
 	// ListDocumentation returns the available documentation files for an artifact version.
 	ListDocumentation(context.Context, *connect.Request[v1.ListDocumentationRequest]) (*connect.Response[v1.ListDocumentationResponse], error)
-	// GetDocumentation returns the contents of a specific documentation file.
-	GetDocumentation(context.Context, *connect.Request[v1.GetDocumentationRequest]) (*connect.Response[v1.GetDocumentationResponse], error)
+	// GetDocumentation streams the contents of a specific documentation
+	// file: the file's metadata, then its bytes in chunks. An artifact or
+	// version the caller cannot see is answered NOT_FOUND, as one that does
+	// not exist.
+	GetDocumentation(context.Context, *connect.Request[v1.GetDocumentationRequest]) (*connect.ServerStreamForClient[v1.GetDocumentationResponse], error)
 	// PublishVersion publishes a new version of a schema or plugin.
 	PublishVersion(context.Context, *connect.Request[v1.PublishVersionRequest]) (*connect.Response[v1.PublishVersionResponse], error)
 	// BulkPublishVersion publishes new versions of multiple artifacts in a
@@ -416,8 +421,8 @@ func (c *hubServiceClient) GetArtifactVersion(ctx context.Context, req *connect.
 }
 
 // GetArtifactAsset calls elephant.hub.v1.HubService.GetArtifactAsset.
-func (c *hubServiceClient) GetArtifactAsset(ctx context.Context, req *connect.Request[v1.GetArtifactAssetRequest]) (*connect.Response[v1.GetArtifactAssetResponse], error) {
-	return c.getArtifactAsset.CallUnary(ctx, req)
+func (c *hubServiceClient) GetArtifactAsset(ctx context.Context, req *connect.Request[v1.GetArtifactAssetRequest]) (*connect.ServerStreamForClient[v1.GetArtifactAssetResponse], error) {
+	return c.getArtifactAsset.CallServerStream(ctx, req)
 }
 
 // ListDocumentation calls elephant.hub.v1.HubService.ListDocumentation.
@@ -426,8 +431,8 @@ func (c *hubServiceClient) ListDocumentation(ctx context.Context, req *connect.R
 }
 
 // GetDocumentation calls elephant.hub.v1.HubService.GetDocumentation.
-func (c *hubServiceClient) GetDocumentation(ctx context.Context, req *connect.Request[v1.GetDocumentationRequest]) (*connect.Response[v1.GetDocumentationResponse], error) {
-	return c.getDocumentation.CallUnary(ctx, req)
+func (c *hubServiceClient) GetDocumentation(ctx context.Context, req *connect.Request[v1.GetDocumentationRequest]) (*connect.ServerStreamForClient[v1.GetDocumentationResponse], error) {
+	return c.getDocumentation.CallServerStream(ctx, req)
 }
 
 // PublishVersion calls elephant.hub.v1.HubService.PublishVersion.
@@ -527,12 +532,17 @@ type HubServiceHandler interface {
 	GetArtifact(context.Context, *connect.Request[v1.GetArtifactRequest]) (*connect.Response[v1.GetArtifactResponse], error)
 	// GetArtifactVersion returns a specific version of an artifact including its manifest.
 	GetArtifactVersion(context.Context, *connect.Request[v1.GetArtifactVersionRequest]) (*connect.Response[v1.GetArtifactVersionResponse], error)
-	// GetArtifactAsset returns the contents of a specific asset file.
-	GetArtifactAsset(context.Context, *connect.Request[v1.GetArtifactAssetRequest]) (*connect.Response[v1.GetArtifactAssetResponse], error)
+	// GetArtifactAsset streams the contents of a specific asset file: the
+	// asset's metadata, then its bytes in chunks. An artifact or version the
+	// caller cannot see is answered NOT_FOUND, as one that does not exist.
+	GetArtifactAsset(context.Context, *connect.Request[v1.GetArtifactAssetRequest], *connect.ServerStream[v1.GetArtifactAssetResponse]) error
 	// ListDocumentation returns the available documentation files for an artifact version.
 	ListDocumentation(context.Context, *connect.Request[v1.ListDocumentationRequest]) (*connect.Response[v1.ListDocumentationResponse], error)
-	// GetDocumentation returns the contents of a specific documentation file.
-	GetDocumentation(context.Context, *connect.Request[v1.GetDocumentationRequest]) (*connect.Response[v1.GetDocumentationResponse], error)
+	// GetDocumentation streams the contents of a specific documentation
+	// file: the file's metadata, then its bytes in chunks. An artifact or
+	// version the caller cannot see is answered NOT_FOUND, as one that does
+	// not exist.
+	GetDocumentation(context.Context, *connect.Request[v1.GetDocumentationRequest], *connect.ServerStream[v1.GetDocumentationResponse]) error
 	// PublishVersion publishes a new version of a schema or plugin.
 	PublishVersion(context.Context, *connect.Request[v1.PublishVersionRequest]) (*connect.Response[v1.PublishVersionResponse], error)
 	// BulkPublishVersion publishes new versions of multiple artifacts in a
@@ -618,7 +628,7 @@ func NewHubServiceHandler(svc HubServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(hubServiceMethods.ByName("GetArtifactVersion")),
 		connect.WithHandlerOptions(opts...),
 	)
-	hubServiceGetArtifactAssetHandler := connect.NewUnaryHandler(
+	hubServiceGetArtifactAssetHandler := connect.NewServerStreamHandler(
 		HubServiceGetArtifactAssetProcedure,
 		svc.GetArtifactAsset,
 		connect.WithSchema(hubServiceMethods.ByName("GetArtifactAsset")),
@@ -630,7 +640,7 @@ func NewHubServiceHandler(svc HubServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(hubServiceMethods.ByName("ListDocumentation")),
 		connect.WithHandlerOptions(opts...),
 	)
-	hubServiceGetDocumentationHandler := connect.NewUnaryHandler(
+	hubServiceGetDocumentationHandler := connect.NewServerStreamHandler(
 		HubServiceGetDocumentationProcedure,
 		svc.GetDocumentation,
 		connect.WithSchema(hubServiceMethods.ByName("GetDocumentation")),
@@ -819,16 +829,16 @@ func (UnimplementedHubServiceHandler) GetArtifactVersion(context.Context, *conne
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("elephant.hub.v1.HubService.GetArtifactVersion is not implemented"))
 }
 
-func (UnimplementedHubServiceHandler) GetArtifactAsset(context.Context, *connect.Request[v1.GetArtifactAssetRequest]) (*connect.Response[v1.GetArtifactAssetResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("elephant.hub.v1.HubService.GetArtifactAsset is not implemented"))
+func (UnimplementedHubServiceHandler) GetArtifactAsset(context.Context, *connect.Request[v1.GetArtifactAssetRequest], *connect.ServerStream[v1.GetArtifactAssetResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("elephant.hub.v1.HubService.GetArtifactAsset is not implemented"))
 }
 
 func (UnimplementedHubServiceHandler) ListDocumentation(context.Context, *connect.Request[v1.ListDocumentationRequest]) (*connect.Response[v1.ListDocumentationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("elephant.hub.v1.HubService.ListDocumentation is not implemented"))
 }
 
-func (UnimplementedHubServiceHandler) GetDocumentation(context.Context, *connect.Request[v1.GetDocumentationRequest]) (*connect.Response[v1.GetDocumentationResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("elephant.hub.v1.HubService.GetDocumentation is not implemented"))
+func (UnimplementedHubServiceHandler) GetDocumentation(context.Context, *connect.Request[v1.GetDocumentationRequest], *connect.ServerStream[v1.GetDocumentationResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("elephant.hub.v1.HubService.GetDocumentation is not implemented"))
 }
 
 func (UnimplementedHubServiceHandler) PublishVersion(context.Context, *connect.Request[v1.PublishVersionRequest]) (*connect.Response[v1.PublishVersionResponse], error) {
@@ -904,7 +914,8 @@ type ClientServiceClient interface {
 	// RegisterGeneration records the schema set an elephant-repository
 	// instance has activated. Idempotent on (caller, number). Every
 	// (name, version) must be a published, non-revoked schema artifact
-	// visible to the caller's organisation. Scope: hub_generations.
+	// visible to the caller's organisation; one it cannot see is answered
+	// as NOT_FOUND, as one that does not exist. Scope: hub_generations.
 	RegisterGeneration(context.Context, *connect.Request[v1.RegisterGenerationRequest]) (*connect.Response[v1.RegisterGenerationResponse], error)
 	// GetLatestGeneration returns the highest generation number the caller
 	// has registered, so a repository can resume after a restart.
@@ -923,12 +934,16 @@ type ClientServiceClient interface {
 	// what a consumer needs to verify them: the signature, the signing key
 	// and its status, and the version's status. Access is decided per
 	// artifact: public, owned by the caller's organisation, or granted to
-	// it. The response carries the GetAccessChanges position read in the
+	// it. An artifact the caller cannot see is reported as
+	// MANIFEST_ERROR_NOT_FOUND, exactly as one that does not exist, so that
+	// the hub does not reveal which private artifacts exist. The response carries the GetAccessChanges position read in the
 	// same snapshot, from which a consumer follows the feed to keep what it
 	// cached correct. Scope: hub_assets.
 	GetManifests(context.Context, *connect.Request[v1.GetManifestsRequest]) (*connect.Response[v1.GetManifestsResponse], error)
 	// GetAsset streams one asset of an artifact version, named by its role,
-	// in chunks. It refuses a revoked version and one the caller cannot see.
+	// in chunks. It refuses a revoked version, and answers an artifact or
+	// version the caller cannot see with NOT_FOUND, as one that does not
+	// exist.
 	// The consumer checks the bytes against the SHA-256 the signed manifest
 	// declares. Scope: hub_assets.
 	GetAsset(context.Context, *connect.Request[v1.GetAssetRequest]) (*connect.ServerStreamForClient[v1.GetAssetResponse], error)
@@ -1050,7 +1065,8 @@ type ClientServiceHandler interface {
 	// RegisterGeneration records the schema set an elephant-repository
 	// instance has activated. Idempotent on (caller, number). Every
 	// (name, version) must be a published, non-revoked schema artifact
-	// visible to the caller's organisation. Scope: hub_generations.
+	// visible to the caller's organisation; one it cannot see is answered
+	// as NOT_FOUND, as one that does not exist. Scope: hub_generations.
 	RegisterGeneration(context.Context, *connect.Request[v1.RegisterGenerationRequest]) (*connect.Response[v1.RegisterGenerationResponse], error)
 	// GetLatestGeneration returns the highest generation number the caller
 	// has registered, so a repository can resume after a restart.
@@ -1069,12 +1085,16 @@ type ClientServiceHandler interface {
 	// what a consumer needs to verify them: the signature, the signing key
 	// and its status, and the version's status. Access is decided per
 	// artifact: public, owned by the caller's organisation, or granted to
-	// it. The response carries the GetAccessChanges position read in the
+	// it. An artifact the caller cannot see is reported as
+	// MANIFEST_ERROR_NOT_FOUND, exactly as one that does not exist, so that
+	// the hub does not reveal which private artifacts exist. The response carries the GetAccessChanges position read in the
 	// same snapshot, from which a consumer follows the feed to keep what it
 	// cached correct. Scope: hub_assets.
 	GetManifests(context.Context, *connect.Request[v1.GetManifestsRequest]) (*connect.Response[v1.GetManifestsResponse], error)
 	// GetAsset streams one asset of an artifact version, named by its role,
-	// in chunks. It refuses a revoked version and one the caller cannot see.
+	// in chunks. It refuses a revoked version, and answers an artifact or
+	// version the caller cannot see with NOT_FOUND, as one that does not
+	// exist.
 	// The consumer checks the bytes against the SHA-256 the signed manifest
 	// declares. Scope: hub_assets.
 	GetAsset(context.Context, *connect.Request[v1.GetAssetRequest], *connect.ServerStream[v1.GetAssetResponse]) error

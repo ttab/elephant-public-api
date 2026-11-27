@@ -291,10 +291,15 @@ type ManifestError int32
 
 const (
 	ManifestError_MANIFEST_ERROR_UNSPECIFIED ManifestError = 0
-	// No such artifact, or no such version of it.
+	// No such artifact or version, or one the caller cannot see: a private
+	// artifact neither owned by nor granted to the caller's organisation is
+	// indistinguishable from one that does not exist.
 	ManifestError_MANIFEST_ERROR_NOT_FOUND ManifestError = 1
-	// The artifact is private and neither owned by nor granted to the
-	// caller's organisation.
+	// Unused: the hub never sends it, and answers an artifact the caller
+	// cannot see with MANIFEST_ERROR_NOT_FOUND. Kept so that the number is
+	// not reused.
+	//
+	// Deprecated: Marked as deprecated in elephant/hub/v1/service.proto.
 	ManifestError_MANIFEST_ERROR_FORBIDDEN ManifestError = 2
 	// The reference is malformed: an unknown kind, an invalid name or
 	// version.
@@ -1496,11 +1501,16 @@ func (x *GetArtifactAssetRequest) GetFilename() string {
 	return ""
 }
 
+// One chunk of an asset. The first message carries the asset's metadata
+// as well as the first chunk of data; the others carry data only.
 type GetArtifactAssetResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Filename      string                 `protobuf:"bytes,1,opt,name=filename,proto3" json:"filename,omitempty"`
-	Sha256        string                 `protobuf:"bytes,2,opt,name=sha256,proto3" json:"sha256,omitempty"`
-	Data          []byte                 `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Filename string                 `protobuf:"bytes,1,opt,name=filename,proto3" json:"filename,omitempty"`
+	// Hex SHA-256 of the whole asset.
+	Sha256 string `protobuf:"bytes,2,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	Data   []byte `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
+	// Size of the whole asset in bytes.
+	Size          int64 `protobuf:"varint,4,opt,name=size,proto3" json:"size,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1554,6 +1564,13 @@ func (x *GetArtifactAssetResponse) GetData() []byte {
 		return x.Data
 	}
 	return nil
+}
+
+func (x *GetArtifactAssetResponse) GetSize() int64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
 }
 
 type ListDocumentationRequest struct {
@@ -1742,11 +1759,16 @@ func (x *GetDocumentationRequest) GetFilename() string {
 	return ""
 }
 
+// One chunk of a documentation file. The first message carries the file's
+// metadata as well as the first chunk of data; the others carry data only.
 type GetDocumentationResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Filename      string                 `protobuf:"bytes,1,opt,name=filename,proto3" json:"filename,omitempty"`
-	Sha256        string                 `protobuf:"bytes,2,opt,name=sha256,proto3" json:"sha256,omitempty"`
-	Data          []byte                 `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Filename string                 `protobuf:"bytes,1,opt,name=filename,proto3" json:"filename,omitempty"`
+	// Hex SHA-256 of the whole file.
+	Sha256 string `protobuf:"bytes,2,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	Data   []byte `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
+	// Size of the whole file in bytes.
+	Size          int64 `protobuf:"varint,4,opt,name=size,proto3" json:"size,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1800,6 +1822,13 @@ func (x *GetDocumentationResponse) GetData() []byte {
 		return x.Data
 	}
 	return nil
+}
+
+func (x *GetDocumentationResponse) GetSize() int64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
 }
 
 type PublishVersionRequest struct {
@@ -5113,11 +5142,12 @@ const file_elephant_hub_v1_service_proto_rawDesc = "" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1d.elephant.hub.v1.ArtifactKindR\x04kind\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\tR\aversion\x12\x1a\n" +
-	"\bfilename\x18\x04 \x01(\tR\bfilename\"b\n" +
+	"\bfilename\x18\x04 \x01(\tR\bfilename\"v\n" +
 	"\x18GetArtifactAssetResponse\x12\x1a\n" +
 	"\bfilename\x18\x01 \x01(\tR\bfilename\x12\x16\n" +
 	"\x06sha256\x18\x02 \x01(\tR\x06sha256\x12\x12\n" +
-	"\x04data\x18\x03 \x01(\fR\x04data\"{\n" +
+	"\x04data\x18\x03 \x01(\fR\x04data\x12\x12\n" +
+	"\x04size\x18\x04 \x01(\x03R\x04size\"{\n" +
 	"\x18ListDocumentationRequest\x121\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1d.elephant.hub.v1.ArtifactKindR\x04kind\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -5129,11 +5159,12 @@ const file_elephant_hub_v1_service_proto_rawDesc = "" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1d.elephant.hub.v1.ArtifactKindR\x04kind\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\tR\aversion\x12\x1a\n" +
-	"\bfilename\x18\x04 \x01(\tR\bfilename\"b\n" +
+	"\bfilename\x18\x04 \x01(\tR\bfilename\"v\n" +
 	"\x18GetDocumentationResponse\x12\x1a\n" +
 	"\bfilename\x18\x01 \x01(\tR\bfilename\x12\x16\n" +
 	"\x06sha256\x18\x02 \x01(\tR\x06sha256\x12\x12\n" +
-	"\x04data\x18\x03 \x01(\fR\x04data\"\xb7\x03\n" +
+	"\x04data\x18\x03 \x01(\fR\x04data\x12\x12\n" +
+	"\x04size\x18\x04 \x01(\x03R\x04size\"\xb7\x03\n" +
 	"\x15PublishVersionRequest\x121\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1d.elephant.hub.v1.ArtifactKindR\x04kind\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -5371,11 +5402,11 @@ const file_elephant_hub_v1_service_proto_rawDesc = "" +
 	"\x16SCHEMA_USAGE_EDITORIAL\x10\x01\x12\x1d\n" +
 	"\x19SCHEMA_USAGE_DISTRIBUTION\x10\x02\x12\x19\n" +
 	"\x15SCHEMA_USAGE_SETTINGS\x10\x03\x12\x19\n" +
-	"\x15SCHEMA_USAGE_MESSAGES\x10\x04*\x87\x01\n" +
+	"\x15SCHEMA_USAGE_MESSAGES\x10\x04*\x8b\x01\n" +
 	"\rManifestError\x12\x1e\n" +
 	"\x1aMANIFEST_ERROR_UNSPECIFIED\x10\x00\x12\x1c\n" +
-	"\x18MANIFEST_ERROR_NOT_FOUND\x10\x01\x12\x1c\n" +
-	"\x18MANIFEST_ERROR_FORBIDDEN\x10\x02\x12\x1a\n" +
+	"\x18MANIFEST_ERROR_NOT_FOUND\x10\x01\x12 \n" +
+	"\x18MANIFEST_ERROR_FORBIDDEN\x10\x02\x1a\x02\b\x01\x12\x1a\n" +
 	"\x16MANIFEST_ERROR_INVALID\x10\x03*\xf9\x02\n" +
 	"\x10AccessChangeType\x12\"\n" +
 	"\x1eACCESS_CHANGE_TYPE_UNSPECIFIED\x10\x00\x12&\n" +
@@ -5386,17 +5417,17 @@ const file_elephant_hub_v1_service_proto_rawDesc = "" +
 	"(ACCESS_CHANGE_TYPE_ARTIFACT_MADE_PRIVATE\x10\x05\x12+\n" +
 	"'ACCESS_CHANGE_TYPE_ARTIFACT_MADE_PUBLIC\x10\x06\x12\"\n" +
 	"\x1eACCESS_CHANGE_TYPE_GRANT_ADDED\x10\a\x12&\n" +
-	"\"ACCESS_CHANGE_TYPE_GRANT_WITHDRAWN\x10\b2\x82\x16\n" +
+	"\"ACCESS_CHANGE_TYPE_GRANT_WITHDRAWN\x10\b2\x86\x16\n" +
 	"\n" +
 	"HubService\x12j\n" +
 	"\x11ListOrganisations\x12).elephant.hub.v1.ListOrganisationsRequest\x1a*.elephant.hub.v1.ListOrganisationsResponse\x12p\n" +
 	"\x13ApproveOrganisation\x12+.elephant.hub.v1.ApproveOrganisationRequest\x1a,.elephant.hub.v1.ApproveOrganisationResponse\x12^\n" +
 	"\rListArtifacts\x12%.elephant.hub.v1.ListArtifactsRequest\x1a&.elephant.hub.v1.ListArtifactsResponse\x12X\n" +
 	"\vGetArtifact\x12#.elephant.hub.v1.GetArtifactRequest\x1a$.elephant.hub.v1.GetArtifactResponse\x12m\n" +
-	"\x12GetArtifactVersion\x12*.elephant.hub.v1.GetArtifactVersionRequest\x1a+.elephant.hub.v1.GetArtifactVersionResponse\x12g\n" +
-	"\x10GetArtifactAsset\x12(.elephant.hub.v1.GetArtifactAssetRequest\x1a).elephant.hub.v1.GetArtifactAssetResponse\x12j\n" +
-	"\x11ListDocumentation\x12).elephant.hub.v1.ListDocumentationRequest\x1a*.elephant.hub.v1.ListDocumentationResponse\x12g\n" +
-	"\x10GetDocumentation\x12(.elephant.hub.v1.GetDocumentationRequest\x1a).elephant.hub.v1.GetDocumentationResponse\x12a\n" +
+	"\x12GetArtifactVersion\x12*.elephant.hub.v1.GetArtifactVersionRequest\x1a+.elephant.hub.v1.GetArtifactVersionResponse\x12i\n" +
+	"\x10GetArtifactAsset\x12(.elephant.hub.v1.GetArtifactAssetRequest\x1a).elephant.hub.v1.GetArtifactAssetResponse0\x01\x12j\n" +
+	"\x11ListDocumentation\x12).elephant.hub.v1.ListDocumentationRequest\x1a*.elephant.hub.v1.ListDocumentationResponse\x12i\n" +
+	"\x10GetDocumentation\x12(.elephant.hub.v1.GetDocumentationRequest\x1a).elephant.hub.v1.GetDocumentationResponse0\x01\x12a\n" +
 	"\x0ePublishVersion\x12&.elephant.hub.v1.PublishVersionRequest\x1a'.elephant.hub.v1.PublishVersionResponse\x12m\n" +
 	"\x12BulkPublishVersion\x12*.elephant.hub.v1.BulkPublishVersionRequest\x1a+.elephant.hub.v1.BulkPublishVersionResponse\x12^\n" +
 	"\rRevokeVersion\x12%.elephant.hub.v1.RevokeVersionRequest\x1a&.elephant.hub.v1.RevokeVersionResponse\x12v\n" +

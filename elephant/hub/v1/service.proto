@@ -22,15 +22,20 @@ service HubService {
   rpc GetArtifact(GetArtifactRequest) returns (GetArtifactResponse);
   // GetArtifactVersion returns a specific version of an artifact including its manifest.
   rpc GetArtifactVersion(GetArtifactVersionRequest) returns (GetArtifactVersionResponse);
-  // GetArtifactAsset returns the contents of a specific asset file.
-  rpc GetArtifactAsset(GetArtifactAssetRequest) returns (GetArtifactAssetResponse);
+  // GetArtifactAsset streams the contents of a specific asset file: the
+  // asset's metadata, then its bytes in chunks. An artifact or version the
+  // caller cannot see is answered NOT_FOUND, as one that does not exist.
+  rpc GetArtifactAsset(GetArtifactAssetRequest) returns (stream GetArtifactAssetResponse);
 
   // --- Documentation ---
 
   // ListDocumentation returns the available documentation files for an artifact version.
   rpc ListDocumentation(ListDocumentationRequest) returns (ListDocumentationResponse);
-  // GetDocumentation returns the contents of a specific documentation file.
-  rpc GetDocumentation(GetDocumentationRequest) returns (GetDocumentationResponse);
+  // GetDocumentation streams the contents of a specific documentation
+  // file: the file's metadata, then its bytes in chunks. An artifact or
+  // version the caller cannot see is answered NOT_FOUND, as one that does
+  // not exist.
+  rpc GetDocumentation(GetDocumentationRequest) returns (stream GetDocumentationResponse);
 
   // --- Publishing ---
 
@@ -104,7 +109,8 @@ service ClientService {
   // RegisterGeneration records the schema set an elephant-repository
   // instance has activated. Idempotent on (caller, number). Every
   // (name, version) must be a published, non-revoked schema artifact
-  // visible to the caller's organisation. Scope: hub_generations.
+  // visible to the caller's organisation; one it cannot see is answered
+  // as NOT_FOUND, as one that does not exist. Scope: hub_generations.
   rpc RegisterGeneration(RegisterGenerationRequest) returns (RegisterGenerationResponse);
   // GetLatestGeneration returns the highest generation number the caller
   // has registered, so a repository can resume after a restart.
@@ -127,12 +133,16 @@ service ClientService {
   // what a consumer needs to verify them: the signature, the signing key
   // and its status, and the version's status. Access is decided per
   // artifact: public, owned by the caller's organisation, or granted to
-  // it. The response carries the GetAccessChanges position read in the
+  // it. An artifact the caller cannot see is reported as
+  // MANIFEST_ERROR_NOT_FOUND, exactly as one that does not exist, so that
+  // the hub does not reveal which private artifacts exist. The response carries the GetAccessChanges position read in the
   // same snapshot, from which a consumer follows the feed to keep what it
   // cached correct. Scope: hub_assets.
   rpc GetManifests(GetManifestsRequest) returns (GetManifestsResponse);
   // GetAsset streams one asset of an artifact version, named by its role,
-  // in chunks. It refuses a revoked version and one the caller cannot see.
+  // in chunks. It refuses a revoked version, and answers an artifact or
+  // version the caller cannot see with NOT_FOUND, as one that does not
+  // exist.
   // The consumer checks the bytes against the SHA-256 the signed manifest
   // declares. Scope: hub_assets.
   rpc GetAsset(GetAssetRequest) returns (stream GetAssetResponse);
@@ -193,11 +203,14 @@ enum SchemaUsage {
 // set, so that a consumer learns of the revocation.
 enum ManifestError {
   MANIFEST_ERROR_UNSPECIFIED = 0;
-  // No such artifact, or no such version of it.
+  // No such artifact or version, or one the caller cannot see: a private
+  // artifact neither owned by nor granted to the caller's organisation is
+  // indistinguishable from one that does not exist.
   MANIFEST_ERROR_NOT_FOUND = 1;
-  // The artifact is private and neither owned by nor granted to the
-  // caller's organisation.
-  MANIFEST_ERROR_FORBIDDEN = 2;
+  // Unused: the hub never sends it, and answers an artifact the caller
+  // cannot see with MANIFEST_ERROR_NOT_FOUND. Kept so that the number is
+  // not reused.
+  MANIFEST_ERROR_FORBIDDEN = 2 [deprecated = true];
   // The reference is malformed: an unknown kind, an invalid name or
   // version.
   MANIFEST_ERROR_INVALID = 3;
@@ -359,10 +372,15 @@ message GetArtifactAssetRequest {
   string version = 3;
   string filename = 4;
 }
+// One chunk of an asset. The first message carries the asset's metadata
+// as well as the first chunk of data; the others carry data only.
 message GetArtifactAssetResponse {
   string filename = 1;
+  // Hex SHA-256 of the whole asset.
   string sha256 = 2;
   bytes data = 3;
+  // Size of the whole asset in bytes.
+  int64 size = 4;
 }
 
 // --- Documentation requests/responses ---
@@ -389,10 +407,15 @@ message GetDocumentationRequest {
   // Documentation file path relative to the manifest (e.g. "README.md", "agents/editing.md").
   string filename = 4;
 }
+// One chunk of a documentation file. The first message carries the file's
+// metadata as well as the first chunk of data; the others carry data only.
 message GetDocumentationResponse {
   string filename = 1;
+  // Hex SHA-256 of the whole file.
   string sha256 = 2;
   bytes data = 3;
+  // Size of the whole file in bytes.
+  int64 size = 4;
 }
 
 // --- Publishing requests/responses ---

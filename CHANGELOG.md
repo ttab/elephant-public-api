@@ -4,6 +4,25 @@ The log starts at v0.0.11, the earliest release listed here; releases before
 that are not reconstructed. The entries are derived from the release tags, and
 the linked pull requests hold the detail.
 
+## [Unreleased]
+
+**Breaking:** hub's `HubService.GetArtifactAsset` and `GetDocumentation` are
+server-streaming RPCs rather than unary, so that the hub never holds a whole
+asset in memory for a request. The first message of the stream carries the
+file's metadata and the first chunk of its bytes; the others carry bytes
+only. A caller of the unary form has to move to the stream.
+
+Changes:
+
+- Hub's `GetArtifactAssetResponse` and `GetDocumentationResponse` gain
+  `size`, the size of the whole file, set on the first message.
+- Hub's `ClientService` answers an artifact or version the caller cannot see
+  as NOT_FOUND, as one that does not exist, so that it does not reveal which
+  private artifacts exist: `GetManifests` reports
+  `MANIFEST_ERROR_NOT_FOUND` and `GetAsset` the `NOT_FOUND` code.
+  `MANIFEST_ERROR_FORBIDDEN` is deprecated and documented as unused; its
+  number stays taken.
+
 ## [v0.4.0] - 2026-11-26
 
 **Breaking:** hub's `ClientService.GetAssetURLs` is removed, with
