@@ -4,7 +4,7 @@ The log starts at v0.0.11, the earliest release listed here; releases before
 that are not reconstructed. The entries are derived from the release tags, and
 the linked pull requests hold the detail.
 
-## [Unreleased]
+## [v0.5.0] - 2026-11-30
 
 **Breaking:** hub's `HubService.GetArtifactAsset` and `GetDocumentation` are
 server-streaming RPCs rather than unary, so that the hub never holds a whole
