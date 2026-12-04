@@ -1756,8 +1756,10 @@ type FinalizeImportUploadRequest struct {
 	UploadId string `protobuf:"bytes,1,opt,name=upload_id,json=uploadId,proto3" json:"upload_id,omitempty"`
 	// Source labels the imported events in the eventlog, so that
 	// consumers can tell the import apart from the live repository flow.
-	// Required, e.g. "ttdist". It cannot be a source the live sync worker
-	// writes.
+	// Required, e.g. "ttdist". It cannot be a source a sync worker writes
+	// or a registered ingest source: a source name is one series of
+	// eventlog ordinals, and two writers cannot share one. Either is
+	// refused as an invalid argument on source.
 	Source string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
 	// ExpectedDocuments is the total number of documents in the import
 	// set, if the client knows it. Optional; when set it is recorded on
@@ -3217,9 +3219,11 @@ type DocumentEvent struct {
 	// Not part of the hashed event payload - it is a property of the
 	// document rather than of the event, read alongside it.
 	FirstPublished string `protobuf:"bytes,7,opt,name=first_published,json=firstPublished,proto3" json:"first_published,omitempty"`
-	// Source names the pipeline the event came from: the repository
-	// eventlog for content distributed as it is published, or a bulk
-	// import job for imported history. Part of the hashed payload.
+	// Source names the pipeline the event came from: a repository
+	// eventlog (a sync source) for content distributed as it is published,
+	// an ingest source for content a producer pushed through IngestService,
+	// or a bulk import job for imported history. Part of the hashed
+	// payload.
 	Source string `protobuf:"bytes,8,opt,name=source,proto3" json:"source,omitempty"`
 	// Type of the document, e.g. "core/article", as the source event
 	// reported it - so a tombstone carries one too. Part of the hashed
@@ -3801,7 +3805,25 @@ type RenditionSource struct {
 	LinkTypes []string `protobuf:"bytes,5,rep,name=link_types,json=linkTypes,proto3" json:"link_types,omitempty"`
 	// URIPattern is an anchored regular expression with exactly one
 	// capture group that extracts the asset ID from the link URI.
-	UriPattern    string `protobuf:"bytes,6,opt,name=uri_pattern,json=uriPattern,proto3" json:"uri_pattern,omitempty"`
+	UriPattern string `protobuf:"bytes,6,opt,name=uri_pattern,json=uriPattern,proto3" json:"uri_pattern,omitempty"`
+	// Owners restricts the source to documents owned by one of the named
+	// sources: sync sources (SyncSource.name) or ingest sources
+	// (IngestSource.name). Optional; empty matches a document whatever its
+	// owner.
+	//
+	// It is what lets one generation serve the same link from two places,
+	// such as "core://image/<uuid>" links resolved against the primary
+	// repository's namespace for documents the primary owns and against an
+	// emergency repository's for documents it owns. The owner is read when
+	// the content is delivered, not when it was stored - rendition links
+	// are minted at delivery - so every version of a document renders
+	// against the namespace of its current owner, and a document whose
+	// ownership is handed over switches namespace with it. A document with
+	// no recorded owner is owned by the primary sync source.
+	//
+	// A name that no source of the deployment carries is accepted, and the
+	// source matches nothing until such a source exists.
+	Owners        []string `protobuf:"bytes,7,rep,name=owners,proto3" json:"owners,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3876,6 +3898,13 @@ func (x *RenditionSource) GetUriPattern() string {
 		return x.UriPattern
 	}
 	return ""
+}
+
+func (x *RenditionSource) GetOwners() []string {
+	if x != nil {
+		return x.Owners
+	}
+	return nil
 }
 
 // RenditionConfiguration configures delivery-time rendition generation
@@ -7187,7 +7216,10 @@ func (x *LabelExpression) GetTemplate() string {
 type SetSyncStateRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Desired state of the sync worker, either "running" or "paused".
-	Desired       string `protobuf:"bytes,1,opt,name=desired,proto3" json:"desired,omitempty"`
+	Desired string `protobuf:"bytes,1,opt,name=desired,proto3" json:"desired,omitempty"`
+	// Source is the sync source to control, by name. Empty means the
+	// primary.
+	Source        string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7229,6 +7261,13 @@ func (x *SetSyncStateRequest) GetDesired() string {
 	return ""
 }
 
+func (x *SetSyncStateRequest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
 type SetSyncStateResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -7266,7 +7305,10 @@ func (*SetSyncStateResponse) Descriptor() ([]byte, []int) {
 }
 
 type GetSyncStatusRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Source is the sync source to report on, by name. Empty means the
+	// primary.
+	Source        string `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7301,8 +7343,18 @@ func (*GetSyncStatusRequest) Descriptor() ([]byte, []int) {
 	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{97}
 }
 
+func (x *GetSyncStatusRequest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
 type GetSyncStatusResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
+	// Source is the name of the sync source reported on, the primary's when
+	// the request named none.
+	Source string `protobuf:"bytes,5,opt,name=source,proto3" json:"source,omitempty"`
 	// Desired is the state the sync worker should be in, either "running"
 	// or "paused".
 	Desired string `protobuf:"bytes,1,opt,name=desired,proto3" json:"desired,omitempty"`
@@ -7353,6 +7405,13 @@ func (*GetSyncStatusResponse) Descriptor() ([]byte, []int) {
 	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{98}
 }
 
+func (x *GetSyncStatusResponse) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
 func (x *GetSyncStatusResponse) GetDesired() string {
 	if x != nil {
 		return x.Desired
@@ -7381,6 +7440,807 @@ func (x *GetSyncStatusResponse) GetCaughtUp() bool {
 	return false
 }
 
+type ListSyncSourcesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSyncSourcesRequest) Reset() {
+	*x = ListSyncSourcesRequest{}
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[99]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSyncSourcesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSyncSourcesRequest) ProtoMessage() {}
+
+func (x *ListSyncSourcesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[99]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSyncSourcesRequest.ProtoReflect.Descriptor instead.
+func (*ListSyncSourcesRequest) Descriptor() ([]byte, []int) {
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{99}
+}
+
+type ListSyncSourcesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Sources the deployment follows, the primary first and the rest in
+	// the order the process configuration declares them.
+	Sources       []*SyncSource `protobuf:"bytes,1,rep,name=sources,proto3" json:"sources,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSyncSourcesResponse) Reset() {
+	*x = ListSyncSourcesResponse{}
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[100]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSyncSourcesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSyncSourcesResponse) ProtoMessage() {}
+
+func (x *ListSyncSourcesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[100]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSyncSourcesResponse.ProtoReflect.Descriptor instead.
+func (*ListSyncSourcesResponse) Descriptor() ([]byte, []int) {
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{100}
+}
+
+func (x *ListSyncSourcesResponse) GetSources() []*SyncSource {
+	if x != nil {
+		return x.Sources
+	}
+	return nil
+}
+
+// SyncSource is a repository the deployment follows, and the state of the
+// worker that follows it. A sync source is declared in the process
+// configuration - it is where the service's credentials point, not what
+// it does with content - so it is listed here and not registered.
+type SyncSource struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Name of the source: what its worker is controlled by, and what the
+	// eventlog carries as DocumentEvent.source for content it distributes.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Primary is true for the main repository. Exactly one source is the
+	// primary; it is what an empty source means to SetSyncState and
+	// GetSyncStatus, and it owns every document that has no recorded owner.
+	Primary bool `protobuf:"varint,2,opt,name=primary,proto3" json:"primary,omitempty"`
+	// HandoverStatus is the status name that, set on a document in this
+	// source's repository, hands the document's ownership over to the
+	// primary. Empty for a source that has none, the primary included.
+	HandoverStatus string `protobuf:"bytes,3,opt,name=handover_status,json=handoverStatus,proto3" json:"handover_status,omitempty"`
+	// Desired is the state the worker should be in, either "running" or
+	// "paused".
+	Desired string `protobuf:"bytes,4,opt,name=desired,proto3" json:"desired,omitempty"`
+	// Current is the state the worker most recently reported, either
+	// "running" or "paused". Empty if it has never reported a state.
+	Current string `protobuf:"bytes,5,opt,name=current,proto3" json:"current,omitempty"`
+	// Position is the event ID in the source's repository eventlog that the
+	// worker has processed up to.
+	Position int64 `protobuf:"varint,6,opt,name=position,proto3" json:"position,omitempty"`
+	// CaughtUp is true once the worker has replayed the source's eventlog up
+	// to the head it had when the replay started, as
+	// GetSyncStatusResponse.caught_up.
+	CaughtUp      bool `protobuf:"varint,7,opt,name=caught_up,json=caughtUp,proto3" json:"caught_up,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncSource) Reset() {
+	*x = SyncSource{}
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[101]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncSource) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncSource) ProtoMessage() {}
+
+func (x *SyncSource) ProtoReflect() protoreflect.Message {
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[101]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncSource.ProtoReflect.Descriptor instead.
+func (*SyncSource) Descriptor() ([]byte, []int) {
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{101}
+}
+
+func (x *SyncSource) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SyncSource) GetPrimary() bool {
+	if x != nil {
+		return x.Primary
+	}
+	return false
+}
+
+func (x *SyncSource) GetHandoverStatus() string {
+	if x != nil {
+		return x.HandoverStatus
+	}
+	return ""
+}
+
+func (x *SyncSource) GetDesired() string {
+	if x != nil {
+		return x.Desired
+	}
+	return ""
+}
+
+func (x *SyncSource) GetCurrent() string {
+	if x != nil {
+		return x.Current
+	}
+	return ""
+}
+
+func (x *SyncSource) GetPosition() int64 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+func (x *SyncSource) GetCaughtUp() bool {
+	if x != nil {
+		return x.CaughtUp
+	}
+	return false
+}
+
+// IngestSource is a registered source that producers write content as
+// through IngestService.
+type IngestSource struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Name of the source, what the eventlog carries as DocumentEvent.source.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Suspended is true while the source's writes are refused with
+	// reason=source_suspended.
+	Suspended bool `protobuf:"varint,2,opt,name=suspended,proto3" json:"suspended,omitempty"`
+	// CreatedAt is when the source was registered, RFC 3339.
+	CreatedAt string `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Writers are the clients that may write as the source, in subject
+	// order.
+	Writers       []*IngestSourceWriter `protobuf:"bytes,4,rep,name=writers,proto3" json:"writers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IngestSource) Reset() {
+	*x = IngestSource{}
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[102]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IngestSource) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IngestSource) ProtoMessage() {}
+
+func (x *IngestSource) ProtoReflect() protoreflect.Message {
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[102]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IngestSource.ProtoReflect.Descriptor instead.
+func (*IngestSource) Descriptor() ([]byte, []int) {
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{102}
+}
+
+func (x *IngestSource) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *IngestSource) GetSuspended() bool {
+	if x != nil {
+		return x.Suspended
+	}
+	return false
+}
+
+func (x *IngestSource) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *IngestSource) GetWriters() []*IngestSourceWriter {
+	if x != nil {
+		return x.Writers
+	}
+	return nil
+}
+
+// IngestSourceWriter is a client bound to write as an ingest source.
+type IngestSourceWriter struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Subject is the client's application subject,
+	// "core://application/<client id>".
+	Subject string `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
+	// CreatedAt is when the binding was made, RFC 3339.
+	CreatedAt     string `protobuf:"bytes,2,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IngestSourceWriter) Reset() {
+	*x = IngestSourceWriter{}
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[103]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IngestSourceWriter) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IngestSourceWriter) ProtoMessage() {}
+
+func (x *IngestSourceWriter) ProtoReflect() protoreflect.Message {
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[103]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IngestSourceWriter.ProtoReflect.Descriptor instead.
+func (*IngestSourceWriter) Descriptor() ([]byte, []int) {
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{103}
+}
+
+func (x *IngestSourceWriter) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *IngestSourceWriter) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type RegisterIngestSourceRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Name of the source. Required, and it has to be a lowercase slug,
+	// ^[a-z0-9][a-z0-9._-]*$, as an import's source is.
+	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegisterIngestSourceRequest) Reset() {
+	*x = RegisterIngestSourceRequest{}
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[104]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegisterIngestSourceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterIngestSourceRequest) ProtoMessage() {}
+
+func (x *RegisterIngestSourceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[104]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterIngestSourceRequest.ProtoReflect.Descriptor instead.
+func (*RegisterIngestSourceRequest) Descriptor() ([]byte, []int) {
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{104}
+}
+
+func (x *RegisterIngestSourceRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type RegisterIngestSourceResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Source as it is stored: the existing one, unchanged, when it was
+	// already registered.
+	Source        *IngestSource `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegisterIngestSourceResponse) Reset() {
+	*x = RegisterIngestSourceResponse{}
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[105]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegisterIngestSourceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterIngestSourceResponse) ProtoMessage() {}
+
+func (x *RegisterIngestSourceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[105]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterIngestSourceResponse.ProtoReflect.Descriptor instead.
+func (*RegisterIngestSourceResponse) Descriptor() ([]byte, []int) {
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{105}
+}
+
+func (x *RegisterIngestSourceResponse) GetSource() *IngestSource {
+	if x != nil {
+		return x.Source
+	}
+	return nil
+}
+
+type UpdateIngestSourceRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Name of the source. Required.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Suspended sets whether the source's writes are refused. Unset leaves
+	// it as it is, so that a field added to the update later does not
+	// resume a source as a side effect.
+	Suspended     *bool `protobuf:"varint,2,opt,name=suspended,proto3,oneof" json:"suspended,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateIngestSourceRequest) Reset() {
+	*x = UpdateIngestSourceRequest{}
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[106]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateIngestSourceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateIngestSourceRequest) ProtoMessage() {}
+
+func (x *UpdateIngestSourceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[106]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateIngestSourceRequest.ProtoReflect.Descriptor instead.
+func (*UpdateIngestSourceRequest) Descriptor() ([]byte, []int) {
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{106}
+}
+
+func (x *UpdateIngestSourceRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *UpdateIngestSourceRequest) GetSuspended() bool {
+	if x != nil && x.Suspended != nil {
+		return *x.Suspended
+	}
+	return false
+}
+
+type UpdateIngestSourceResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Source as it is stored after the update.
+	Source        *IngestSource `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateIngestSourceResponse) Reset() {
+	*x = UpdateIngestSourceResponse{}
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[107]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateIngestSourceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateIngestSourceResponse) ProtoMessage() {}
+
+func (x *UpdateIngestSourceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[107]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateIngestSourceResponse.ProtoReflect.Descriptor instead.
+func (*UpdateIngestSourceResponse) Descriptor() ([]byte, []int) {
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{107}
+}
+
+func (x *UpdateIngestSourceResponse) GetSource() *IngestSource {
+	if x != nil {
+		return x.Source
+	}
+	return nil
+}
+
+type ListIngestSourcesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListIngestSourcesRequest) Reset() {
+	*x = ListIngestSourcesRequest{}
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[108]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListIngestSourcesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListIngestSourcesRequest) ProtoMessage() {}
+
+func (x *ListIngestSourcesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[108]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListIngestSourcesRequest.ProtoReflect.Descriptor instead.
+func (*ListIngestSourcesRequest) Descriptor() ([]byte, []int) {
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{108}
+}
+
+type ListIngestSourcesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Sources in name order.
+	Sources       []*IngestSource `protobuf:"bytes,1,rep,name=sources,proto3" json:"sources,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListIngestSourcesResponse) Reset() {
+	*x = ListIngestSourcesResponse{}
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[109]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListIngestSourcesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListIngestSourcesResponse) ProtoMessage() {}
+
+func (x *ListIngestSourcesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[109]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListIngestSourcesResponse.ProtoReflect.Descriptor instead.
+func (*ListIngestSourcesResponse) Descriptor() ([]byte, []int) {
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{109}
+}
+
+func (x *ListIngestSourcesResponse) GetSources() []*IngestSource {
+	if x != nil {
+		return x.Sources
+	}
+	return nil
+}
+
+type AddIngestSourceWriterRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Source to bind the writer to, by name. Required.
+	Source string `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
+	// Subject of the client, "core://application/<client id>". Required.
+	Subject       string `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddIngestSourceWriterRequest) Reset() {
+	*x = AddIngestSourceWriterRequest{}
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[110]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddIngestSourceWriterRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddIngestSourceWriterRequest) ProtoMessage() {}
+
+func (x *AddIngestSourceWriterRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[110]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddIngestSourceWriterRequest.ProtoReflect.Descriptor instead.
+func (*AddIngestSourceWriterRequest) Descriptor() ([]byte, []int) {
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{110}
+}
+
+func (x *AddIngestSourceWriterRequest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *AddIngestSourceWriterRequest) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+type AddIngestSourceWriterResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Writer as it is stored: the existing one, unchanged, when the client
+	// was already bound.
+	Writer        *IngestSourceWriter `protobuf:"bytes,1,opt,name=writer,proto3" json:"writer,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddIngestSourceWriterResponse) Reset() {
+	*x = AddIngestSourceWriterResponse{}
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[111]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddIngestSourceWriterResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddIngestSourceWriterResponse) ProtoMessage() {}
+
+func (x *AddIngestSourceWriterResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[111]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddIngestSourceWriterResponse.ProtoReflect.Descriptor instead.
+func (*AddIngestSourceWriterResponse) Descriptor() ([]byte, []int) {
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{111}
+}
+
+func (x *AddIngestSourceWriterResponse) GetWriter() *IngestSourceWriter {
+	if x != nil {
+		return x.Writer
+	}
+	return nil
+}
+
+type RemoveIngestSourceWriterRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Source to unbind the writer from, by name. Required.
+	Source string `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
+	// Subject of the client. Required.
+	Subject       string `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveIngestSourceWriterRequest) Reset() {
+	*x = RemoveIngestSourceWriterRequest{}
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[112]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveIngestSourceWriterRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveIngestSourceWriterRequest) ProtoMessage() {}
+
+func (x *RemoveIngestSourceWriterRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[112]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveIngestSourceWriterRequest.ProtoReflect.Descriptor instead.
+func (*RemoveIngestSourceWriterRequest) Descriptor() ([]byte, []int) {
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{112}
+}
+
+func (x *RemoveIngestSourceWriterRequest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *RemoveIngestSourceWriterRequest) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+type RemoveIngestSourceWriterResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Writer that was removed, as it was before the removal. Unset when the
+	// client was not bound.
+	Writer        *IngestSourceWriter `protobuf:"bytes,1,opt,name=writer,proto3" json:"writer,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveIngestSourceWriterResponse) Reset() {
+	*x = RemoveIngestSourceWriterResponse{}
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[113]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveIngestSourceWriterResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveIngestSourceWriterResponse) ProtoMessage() {}
+
+func (x *RemoveIngestSourceWriterResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[113]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveIngestSourceWriterResponse.ProtoReflect.Descriptor instead.
+func (*RemoveIngestSourceWriterResponse) Descriptor() ([]byte, []int) {
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{113}
+}
+
+func (x *RemoveIngestSourceWriterResponse) GetWriter() *IngestSourceWriter {
+	if x != nil {
+		return x.Writer
+	}
+	return nil
+}
+
 type EraseDocumentRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// UUID of the document to erase.
@@ -7391,7 +8251,7 @@ type EraseDocumentRequest struct {
 
 func (x *EraseDocumentRequest) Reset() {
 	*x = EraseDocumentRequest{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[99]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7403,7 +8263,7 @@ func (x *EraseDocumentRequest) String() string {
 func (*EraseDocumentRequest) ProtoMessage() {}
 
 func (x *EraseDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[99]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7416,7 +8276,7 @@ func (x *EraseDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EraseDocumentRequest.ProtoReflect.Descriptor instead.
 func (*EraseDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{99}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *EraseDocumentRequest) GetUuid() string {
@@ -7436,7 +8296,7 @@ type EraseDocumentResponse struct {
 
 func (x *EraseDocumentResponse) Reset() {
 	*x = EraseDocumentResponse{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[100]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7448,7 +8308,7 @@ func (x *EraseDocumentResponse) String() string {
 func (*EraseDocumentResponse) ProtoMessage() {}
 
 func (x *EraseDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[100]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7461,7 +8321,7 @@ func (x *EraseDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EraseDocumentResponse.ProtoReflect.Descriptor instead.
 func (*EraseDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{100}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *EraseDocumentResponse) GetStatus() *ErasureStatus {
@@ -7481,7 +8341,7 @@ type GetErasureStatusRequest struct {
 
 func (x *GetErasureStatusRequest) Reset() {
 	*x = GetErasureStatusRequest{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[101]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7493,7 +8353,7 @@ func (x *GetErasureStatusRequest) String() string {
 func (*GetErasureStatusRequest) ProtoMessage() {}
 
 func (x *GetErasureStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[101]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7506,7 +8366,7 @@ func (x *GetErasureStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetErasureStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetErasureStatusRequest) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{101}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *GetErasureStatusRequest) GetUuid() string {
@@ -7527,7 +8387,7 @@ type GetErasureStatusResponse struct {
 
 func (x *GetErasureStatusResponse) Reset() {
 	*x = GetErasureStatusResponse{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[102]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7539,7 +8399,7 @@ func (x *GetErasureStatusResponse) String() string {
 func (*GetErasureStatusResponse) ProtoMessage() {}
 
 func (x *GetErasureStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[102]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7552,7 +8412,7 @@ func (x *GetErasureStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetErasureStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetErasureStatusResponse) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{102}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *GetErasureStatusResponse) GetStatus() *ErasureStatus {
@@ -7607,7 +8467,7 @@ type ErasureStatus struct {
 
 func (x *ErasureStatus) Reset() {
 	*x = ErasureStatus{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[103]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7619,7 +8479,7 @@ func (x *ErasureStatus) String() string {
 func (*ErasureStatus) ProtoMessage() {}
 
 func (x *ErasureStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[103]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7632,7 +8492,7 @@ func (x *ErasureStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ErasureStatus.ProtoReflect.Descriptor instead.
 func (*ErasureStatus) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{103}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *ErasureStatus) GetUuid() string {
@@ -7737,7 +8597,7 @@ type DeliveryErasureObligation struct {
 
 func (x *DeliveryErasureObligation) Reset() {
 	*x = DeliveryErasureObligation{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[104]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7749,7 +8609,7 @@ func (x *DeliveryErasureObligation) String() string {
 func (*DeliveryErasureObligation) ProtoMessage() {}
 
 func (x *DeliveryErasureObligation) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[104]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7762,7 +8622,7 @@ func (x *DeliveryErasureObligation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliveryErasureObligation.ProtoReflect.Descriptor instead.
 func (*DeliveryErasureObligation) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{104}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *DeliveryErasureObligation) GetDestination() int64 {
@@ -7846,7 +8706,7 @@ type RematerializePartitionRequest struct {
 
 func (x *RematerializePartitionRequest) Reset() {
 	*x = RematerializePartitionRequest{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[105]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7858,7 +8718,7 @@ func (x *RematerializePartitionRequest) String() string {
 func (*RematerializePartitionRequest) ProtoMessage() {}
 
 func (x *RematerializePartitionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[105]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7871,7 +8731,7 @@ func (x *RematerializePartitionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RematerializePartitionRequest.ProtoReflect.Descriptor instead.
 func (*RematerializePartitionRequest) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{105}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *RematerializePartitionRequest) GetType() string {
@@ -7905,7 +8765,7 @@ type RematerializePartitionResponse struct {
 
 func (x *RematerializePartitionResponse) Reset() {
 	*x = RematerializePartitionResponse{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[106]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7917,7 +8777,7 @@ func (x *RematerializePartitionResponse) String() string {
 func (*RematerializePartitionResponse) ProtoMessage() {}
 
 func (x *RematerializePartitionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[106]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7930,7 +8790,7 @@ func (x *RematerializePartitionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RematerializePartitionResponse.ProtoReflect.Descriptor instead.
 func (*RematerializePartitionResponse) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{106}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *RematerializePartitionResponse) GetStatus() *RematerializationStatus {
@@ -7972,7 +8832,7 @@ type RematerializationStatus struct {
 
 func (x *RematerializationStatus) Reset() {
 	*x = RematerializationStatus{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[107]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7984,7 +8844,7 @@ func (x *RematerializationStatus) String() string {
 func (*RematerializationStatus) ProtoMessage() {}
 
 func (x *RematerializationStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[107]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7997,7 +8857,7 @@ func (x *RematerializationStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RematerializationStatus.ProtoReflect.Descriptor instead.
 func (*RematerializationStatus) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{107}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *RematerializationStatus) GetType() string {
@@ -8087,7 +8947,7 @@ type GetTypeConfigurationRequest struct {
 
 func (x *GetTypeConfigurationRequest) Reset() {
 	*x = GetTypeConfigurationRequest{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[108]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8099,7 +8959,7 @@ func (x *GetTypeConfigurationRequest) String() string {
 func (*GetTypeConfigurationRequest) ProtoMessage() {}
 
 func (x *GetTypeConfigurationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[108]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8112,7 +8972,7 @@ func (x *GetTypeConfigurationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTypeConfigurationRequest.ProtoReflect.Descriptor instead.
 func (*GetTypeConfigurationRequest) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{108}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *GetTypeConfigurationRequest) GetType() string {
@@ -8132,7 +8992,7 @@ type GetTypeConfigurationResponse struct {
 
 func (x *GetTypeConfigurationResponse) Reset() {
 	*x = GetTypeConfigurationResponse{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[109]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8144,7 +9004,7 @@ func (x *GetTypeConfigurationResponse) String() string {
 func (*GetTypeConfigurationResponse) ProtoMessage() {}
 
 func (x *GetTypeConfigurationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[109]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8157,7 +9017,7 @@ func (x *GetTypeConfigurationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTypeConfigurationResponse.ProtoReflect.Descriptor instead.
 func (*GetTypeConfigurationResponse) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{109}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *GetTypeConfigurationResponse) GetConfiguration() *TypeConfiguration {
@@ -8220,7 +9080,7 @@ type IndexGeneration struct {
 
 func (x *IndexGeneration) Reset() {
 	*x = IndexGeneration{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[110]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8232,7 +9092,7 @@ func (x *IndexGeneration) String() string {
 func (*IndexGeneration) ProtoMessage() {}
 
 func (x *IndexGeneration) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[110]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8245,7 +9105,7 @@ func (x *IndexGeneration) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IndexGeneration.ProtoReflect.Descriptor instead.
 func (*IndexGeneration) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{110}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *IndexGeneration) GetName() string {
@@ -8327,7 +9187,7 @@ type IndexedDeliveryField struct {
 
 func (x *IndexedDeliveryField) Reset() {
 	*x = IndexedDeliveryField{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[111]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8339,7 +9199,7 @@ func (x *IndexedDeliveryField) String() string {
 func (*IndexedDeliveryField) ProtoMessage() {}
 
 func (x *IndexedDeliveryField) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[111]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8352,7 +9212,7 @@ func (x *IndexedDeliveryField) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IndexedDeliveryField.ProtoReflect.Descriptor instead.
 func (*IndexedDeliveryField) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{111}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *IndexedDeliveryField) GetDocumentType() string {
@@ -8406,7 +9266,7 @@ type CreateIndexGenerationRequest struct {
 
 func (x *CreateIndexGenerationRequest) Reset() {
 	*x = CreateIndexGenerationRequest{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[112]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8418,7 +9278,7 @@ func (x *CreateIndexGenerationRequest) String() string {
 func (*CreateIndexGenerationRequest) ProtoMessage() {}
 
 func (x *CreateIndexGenerationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[112]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8431,7 +9291,7 @@ func (x *CreateIndexGenerationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateIndexGenerationRequest.ProtoReflect.Descriptor instead.
 func (*CreateIndexGenerationRequest) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{112}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *CreateIndexGenerationRequest) GetName() string {
@@ -8465,7 +9325,7 @@ type CreateIndexGenerationResponse struct {
 
 func (x *CreateIndexGenerationResponse) Reset() {
 	*x = CreateIndexGenerationResponse{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[113]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8477,7 +9337,7 @@ func (x *CreateIndexGenerationResponse) String() string {
 func (*CreateIndexGenerationResponse) ProtoMessage() {}
 
 func (x *CreateIndexGenerationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[113]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8490,7 +9350,7 @@ func (x *CreateIndexGenerationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateIndexGenerationResponse.ProtoReflect.Descriptor instead.
 func (*CreateIndexGenerationResponse) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{113}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *CreateIndexGenerationResponse) GetGeneration() *IndexGeneration {
@@ -8508,7 +9368,7 @@ type ListIndexGenerationsRequest struct {
 
 func (x *ListIndexGenerationsRequest) Reset() {
 	*x = ListIndexGenerationsRequest{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[114]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8520,7 +9380,7 @@ func (x *ListIndexGenerationsRequest) String() string {
 func (*ListIndexGenerationsRequest) ProtoMessage() {}
 
 func (x *ListIndexGenerationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[114]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8533,7 +9393,7 @@ func (x *ListIndexGenerationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListIndexGenerationsRequest.ProtoReflect.Descriptor instead.
 func (*ListIndexGenerationsRequest) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{114}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{129}
 }
 
 type ListIndexGenerationsResponse struct {
@@ -8549,7 +9409,7 @@ type ListIndexGenerationsResponse struct {
 
 func (x *ListIndexGenerationsResponse) Reset() {
 	*x = ListIndexGenerationsResponse{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[115]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8561,7 +9421,7 @@ func (x *ListIndexGenerationsResponse) String() string {
 func (*ListIndexGenerationsResponse) ProtoMessage() {}
 
 func (x *ListIndexGenerationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[115]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8574,7 +9434,7 @@ func (x *ListIndexGenerationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListIndexGenerationsResponse.ProtoReflect.Descriptor instead.
 func (*ListIndexGenerationsResponse) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{115}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *ListIndexGenerationsResponse) GetGenerations() []*IndexGenerationStatus {
@@ -8610,7 +9470,7 @@ type IndexGenerationStatus struct {
 
 func (x *IndexGenerationStatus) Reset() {
 	*x = IndexGenerationStatus{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[116]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8622,7 +9482,7 @@ func (x *IndexGenerationStatus) String() string {
 func (*IndexGenerationStatus) ProtoMessage() {}
 
 func (x *IndexGenerationStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[116]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8635,7 +9495,7 @@ func (x *IndexGenerationStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IndexGenerationStatus.ProtoReflect.Descriptor instead.
 func (*IndexGenerationStatus) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{116}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *IndexGenerationStatus) GetGeneration() *IndexGeneration {
@@ -8672,7 +9532,7 @@ type ActivateIndexGenerationRequest struct {
 
 func (x *ActivateIndexGenerationRequest) Reset() {
 	*x = ActivateIndexGenerationRequest{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[117]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8684,7 +9544,7 @@ func (x *ActivateIndexGenerationRequest) String() string {
 func (*ActivateIndexGenerationRequest) ProtoMessage() {}
 
 func (x *ActivateIndexGenerationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[117]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8697,7 +9557,7 @@ func (x *ActivateIndexGenerationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivateIndexGenerationRequest.ProtoReflect.Descriptor instead.
 func (*ActivateIndexGenerationRequest) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{117}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *ActivateIndexGenerationRequest) GetName() string {
@@ -8730,7 +9590,7 @@ type ActivateIndexGenerationResponse struct {
 
 func (x *ActivateIndexGenerationResponse) Reset() {
 	*x = ActivateIndexGenerationResponse{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[118]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8742,7 +9602,7 @@ func (x *ActivateIndexGenerationResponse) String() string {
 func (*ActivateIndexGenerationResponse) ProtoMessage() {}
 
 func (x *ActivateIndexGenerationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[118]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8755,7 +9615,7 @@ func (x *ActivateIndexGenerationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivateIndexGenerationResponse.ProtoReflect.Descriptor instead.
 func (*ActivateIndexGenerationResponse) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{118}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{133}
 }
 
 func (x *ActivateIndexGenerationResponse) GetGeneration() *IndexGeneration {
@@ -8782,7 +9642,7 @@ type DeleteIndexGenerationRequest struct {
 
 func (x *DeleteIndexGenerationRequest) Reset() {
 	*x = DeleteIndexGenerationRequest{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[119]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8794,7 +9654,7 @@ func (x *DeleteIndexGenerationRequest) String() string {
 func (*DeleteIndexGenerationRequest) ProtoMessage() {}
 
 func (x *DeleteIndexGenerationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[119]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8807,7 +9667,7 @@ func (x *DeleteIndexGenerationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteIndexGenerationRequest.ProtoReflect.Descriptor instead.
 func (*DeleteIndexGenerationRequest) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{119}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *DeleteIndexGenerationRequest) GetName() string {
@@ -8828,7 +9688,7 @@ type DeleteIndexGenerationResponse struct {
 
 func (x *DeleteIndexGenerationResponse) Reset() {
 	*x = DeleteIndexGenerationResponse{}
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[120]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8840,7 +9700,7 @@ func (x *DeleteIndexGenerationResponse) String() string {
 func (*DeleteIndexGenerationResponse) ProtoMessage() {}
 
 func (x *DeleteIndexGenerationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_elephant_distribution_v1_service_proto_msgTypes[120]
+	mi := &file_elephant_distribution_v1_service_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8853,7 +9713,7 @@ func (x *DeleteIndexGenerationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteIndexGenerationResponse.ProtoReflect.Descriptor instead.
 func (*DeleteIndexGenerationResponse) Descriptor() ([]byte, []int) {
-	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{120}
+	return file_elephant_distribution_v1_service_proto_rawDescGZIP(), []int{135}
 }
 
 func (x *DeleteIndexGenerationResponse) GetGeneration() *IndexGeneration {
@@ -9165,7 +10025,7 @@ const file_elephant_distribution_v1_service_proto_rawDesc = "" +
 	"\x04spec\x18\x03 \x01(\tR\x04spec\"}\n" +
 	"\x14ConfigGenerationType\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12Q\n" +
-	"\rconfiguration\x18\x02 \x01(\v2+.elephant.distribution.v1.TypeConfigurationR\rconfiguration\"\xbf\x01\n" +
+	"\rconfiguration\x18\x02 \x01(\v2+.elephant.distribution.v1.TypeConfigurationR\rconfiguration\"\xd7\x01\n" +
 	"\x0fRenditionSource\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1c\n" +
 	"\tnamespace\x18\x02 \x01(\tR\tnamespace\x12\x1f\n" +
@@ -9175,7 +10035,8 @@ const file_elephant_distribution_v1_service_proto_rawDesc = "" +
 	"\n" +
 	"link_types\x18\x05 \x03(\tR\tlinkTypes\x12\x1f\n" +
 	"\vuri_pattern\x18\x06 \x01(\tR\n" +
-	"uriPattern\"\xc9\x01\n" +
+	"uriPattern\x12\x16\n" +
+	"\x06owners\x18\a \x03(\tR\x06owners\"\xc9\x01\n" +
 	"\x16RenditionConfiguration\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12)\n" +
 	"\x10default_variants\x18\x02 \x03(\tR\x0fdefaultVariants\x12+\n" +
@@ -9399,16 +10260,65 @@ const file_elephant_distribution_v1_service_proto_rawDesc = "" +
 	"\n" +
 	"expression\x18\x01 \x01(\tR\n" +
 	"expression\x12\x1a\n" +
-	"\btemplate\x18\x02 \x01(\tR\btemplate\"/\n" +
+	"\btemplate\x18\x02 \x01(\tR\btemplate\"G\n" +
 	"\x13SetSyncStateRequest\x12\x18\n" +
-	"\adesired\x18\x01 \x01(\tR\adesired\"\x16\n" +
-	"\x14SetSyncStateResponse\"\x16\n" +
-	"\x14GetSyncStatusRequest\"\x84\x01\n" +
-	"\x15GetSyncStatusResponse\x12\x18\n" +
+	"\adesired\x18\x01 \x01(\tR\adesired\x12\x16\n" +
+	"\x06source\x18\x02 \x01(\tR\x06source\"\x16\n" +
+	"\x14SetSyncStateResponse\".\n" +
+	"\x14GetSyncStatusRequest\x12\x16\n" +
+	"\x06source\x18\x01 \x01(\tR\x06source\"\x9c\x01\n" +
+	"\x15GetSyncStatusResponse\x12\x16\n" +
+	"\x06source\x18\x05 \x01(\tR\x06source\x12\x18\n" +
 	"\adesired\x18\x01 \x01(\tR\adesired\x12\x18\n" +
 	"\acurrent\x18\x02 \x01(\tR\acurrent\x12\x1a\n" +
 	"\bposition\x18\x03 \x01(\x03R\bposition\x12\x1b\n" +
-	"\tcaught_up\x18\x04 \x01(\bR\bcaughtUp\"*\n" +
+	"\tcaught_up\x18\x04 \x01(\bR\bcaughtUp\"\x18\n" +
+	"\x16ListSyncSourcesRequest\"Y\n" +
+	"\x17ListSyncSourcesResponse\x12>\n" +
+	"\asources\x18\x01 \x03(\v2$.elephant.distribution.v1.SyncSourceR\asources\"\xd0\x01\n" +
+	"\n" +
+	"SyncSource\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\aprimary\x18\x02 \x01(\bR\aprimary\x12'\n" +
+	"\x0fhandover_status\x18\x03 \x01(\tR\x0ehandoverStatus\x12\x18\n" +
+	"\adesired\x18\x04 \x01(\tR\adesired\x12\x18\n" +
+	"\acurrent\x18\x05 \x01(\tR\acurrent\x12\x1a\n" +
+	"\bposition\x18\x06 \x01(\x03R\bposition\x12\x1b\n" +
+	"\tcaught_up\x18\a \x01(\bR\bcaughtUp\"\xa7\x01\n" +
+	"\fIngestSource\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1c\n" +
+	"\tsuspended\x18\x02 \x01(\bR\tsuspended\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x03 \x01(\tR\tcreatedAt\x12F\n" +
+	"\awriters\x18\x04 \x03(\v2,.elephant.distribution.v1.IngestSourceWriterR\awriters\"M\n" +
+	"\x12IngestSourceWriter\x12\x18\n" +
+	"\asubject\x18\x01 \x01(\tR\asubject\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x02 \x01(\tR\tcreatedAt\"1\n" +
+	"\x1bRegisterIngestSourceRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"^\n" +
+	"\x1cRegisterIngestSourceResponse\x12>\n" +
+	"\x06source\x18\x01 \x01(\v2&.elephant.distribution.v1.IngestSourceR\x06source\"`\n" +
+	"\x19UpdateIngestSourceRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
+	"\tsuspended\x18\x02 \x01(\bH\x00R\tsuspended\x88\x01\x01B\f\n" +
+	"\n" +
+	"_suspended\"\\\n" +
+	"\x1aUpdateIngestSourceResponse\x12>\n" +
+	"\x06source\x18\x01 \x01(\v2&.elephant.distribution.v1.IngestSourceR\x06source\"\x1a\n" +
+	"\x18ListIngestSourcesRequest\"]\n" +
+	"\x19ListIngestSourcesResponse\x12@\n" +
+	"\asources\x18\x01 \x03(\v2&.elephant.distribution.v1.IngestSourceR\asources\"P\n" +
+	"\x1cAddIngestSourceWriterRequest\x12\x16\n" +
+	"\x06source\x18\x01 \x01(\tR\x06source\x12\x18\n" +
+	"\asubject\x18\x02 \x01(\tR\asubject\"e\n" +
+	"\x1dAddIngestSourceWriterResponse\x12D\n" +
+	"\x06writer\x18\x01 \x01(\v2,.elephant.distribution.v1.IngestSourceWriterR\x06writer\"S\n" +
+	"\x1fRemoveIngestSourceWriterRequest\x12\x16\n" +
+	"\x06source\x18\x01 \x01(\tR\x06source\x12\x18\n" +
+	"\asubject\x18\x02 \x01(\tR\asubject\"h\n" +
+	" RemoveIngestSourceWriterResponse\x12D\n" +
+	"\x06writer\x18\x01 \x01(\v2,.elephant.distribution.v1.IngestSourceWriterR\x06writer\"*\n" +
 	"\x14EraseDocumentRequest\x12\x12\n" +
 	"\x04uuid\x18\x01 \x01(\tR\x04uuid\"X\n" +
 	"\x15EraseDocumentResponse\x12?\n" +
@@ -9511,7 +10421,7 @@ const file_elephant_distribution_v1_service_proto_rawDesc = "" +
 	"\x1dDeleteIndexGenerationResponse\x12I\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\v2).elephant.distribution.v1.IndexGenerationR\n" +
-	"generation2\xe8\x17\n" +
+	"generation2\x86\x1e\n" +
 	"\x14ConfigurationService\x12\x91\x01\n" +
 	"\x18RegisterConfigGeneration\x129.elephant.distribution.v1.RegisterConfigGenerationRequest\x1a:.elephant.distribution.v1.RegisterConfigGenerationResponse\x12\x91\x01\n" +
 	"\x18ActivateConfigGeneration\x129.elephant.distribution.v1.ActivateConfigGenerationRequest\x1a:.elephant.distribution.v1.ActivateConfigGenerationResponse\x12\x94\x01\n" +
@@ -9526,9 +10436,15 @@ const file_elephant_distribution_v1_service_proto_rawDesc = "" +
 	"\x13ListRendererSecrets\x124.elephant.distribution.v1.ListRendererSecretsRequest\x1a5.elephant.distribution.v1.ListRendererSecretsResponse\x12y\n" +
 	"\x10GrantEntitlement\x121.elephant.distribution.v1.GrantEntitlementRequest\x1a2.elephant.distribution.v1.GrantEntitlementResponse\x12|\n" +
 	"\x11RevokeEntitlement\x122.elephant.distribution.v1.RevokeEntitlementRequest\x1a3.elephant.distribution.v1.RevokeEntitlementResponse\x12\x88\x01\n" +
-	"\x15ListEntitlementGrants\x126.elephant.distribution.v1.ListEntitlementGrantsRequest\x1a7.elephant.distribution.v1.ListEntitlementGrantsResponse\x12m\n" +
+	"\x15ListEntitlementGrants\x126.elephant.distribution.v1.ListEntitlementGrantsRequest\x1a7.elephant.distribution.v1.ListEntitlementGrantsResponse\x12\x85\x01\n" +
+	"\x14RegisterIngestSource\x125.elephant.distribution.v1.RegisterIngestSourceRequest\x1a6.elephant.distribution.v1.RegisterIngestSourceResponse\x12\x7f\n" +
+	"\x12UpdateIngestSource\x123.elephant.distribution.v1.UpdateIngestSourceRequest\x1a4.elephant.distribution.v1.UpdateIngestSourceResponse\x12|\n" +
+	"\x11ListIngestSources\x122.elephant.distribution.v1.ListIngestSourcesRequest\x1a3.elephant.distribution.v1.ListIngestSourcesResponse\x12\x88\x01\n" +
+	"\x15AddIngestSourceWriter\x126.elephant.distribution.v1.AddIngestSourceWriterRequest\x1a7.elephant.distribution.v1.AddIngestSourceWriterResponse\x12\x91\x01\n" +
+	"\x18RemoveIngestSourceWriter\x129.elephant.distribution.v1.RemoveIngestSourceWriterRequest\x1a:.elephant.distribution.v1.RemoveIngestSourceWriterResponse\x12m\n" +
 	"\fSetSyncState\x12-.elephant.distribution.v1.SetSyncStateRequest\x1a..elephant.distribution.v1.SetSyncStateResponse\x12p\n" +
-	"\rGetSyncStatus\x12..elephant.distribution.v1.GetSyncStatusRequest\x1a/.elephant.distribution.v1.GetSyncStatusResponse\x12p\n" +
+	"\rGetSyncStatus\x12..elephant.distribution.v1.GetSyncStatusRequest\x1a/.elephant.distribution.v1.GetSyncStatusResponse\x12v\n" +
+	"\x0fListSyncSources\x120.elephant.distribution.v1.ListSyncSourcesRequest\x1a1.elephant.distribution.v1.ListSyncSourcesResponse\x12p\n" +
 	"\rEraseDocument\x12..elephant.distribution.v1.EraseDocumentRequest\x1a/.elephant.distribution.v1.EraseDocumentResponse\x12y\n" +
 	"\x10GetErasureStatus\x121.elephant.distribution.v1.GetErasureStatusRequest\x1a2.elephant.distribution.v1.GetErasureStatusResponse\x12\x8b\x01\n" +
 	"\x16RematerializePartition\x127.elephant.distribution.v1.RematerializePartitionRequest\x1a8.elephant.distribution.v1.RematerializePartitionResponse\x12\x88\x01\n" +
@@ -9566,7 +10482,7 @@ func file_elephant_distribution_v1_service_proto_rawDescGZIP() []byte {
 	return file_elephant_distribution_v1_service_proto_rawDescData
 }
 
-var file_elephant_distribution_v1_service_proto_msgTypes = make([]protoimpl.MessageInfo, 135)
+var file_elephant_distribution_v1_service_proto_msgTypes = make([]protoimpl.MessageInfo, 150)
 var file_elephant_distribution_v1_service_proto_goTypes = []any{
 	(*GetNewDocumentsRequest)(nil),            // 0: elephant.distribution.v1.GetNewDocumentsRequest
 	(*RenditionParameters)(nil),               // 1: elephant.distribution.v1.RenditionParameters
@@ -9667,65 +10583,80 @@ var file_elephant_distribution_v1_service_proto_goTypes = []any{
 	(*SetSyncStateResponse)(nil),              // 96: elephant.distribution.v1.SetSyncStateResponse
 	(*GetSyncStatusRequest)(nil),              // 97: elephant.distribution.v1.GetSyncStatusRequest
 	(*GetSyncStatusResponse)(nil),             // 98: elephant.distribution.v1.GetSyncStatusResponse
-	(*EraseDocumentRequest)(nil),              // 99: elephant.distribution.v1.EraseDocumentRequest
-	(*EraseDocumentResponse)(nil),             // 100: elephant.distribution.v1.EraseDocumentResponse
-	(*GetErasureStatusRequest)(nil),           // 101: elephant.distribution.v1.GetErasureStatusRequest
-	(*GetErasureStatusResponse)(nil),          // 102: elephant.distribution.v1.GetErasureStatusResponse
-	(*ErasureStatus)(nil),                     // 103: elephant.distribution.v1.ErasureStatus
-	(*DeliveryErasureObligation)(nil),         // 104: elephant.distribution.v1.DeliveryErasureObligation
-	(*RematerializePartitionRequest)(nil),     // 105: elephant.distribution.v1.RematerializePartitionRequest
-	(*RematerializePartitionResponse)(nil),    // 106: elephant.distribution.v1.RematerializePartitionResponse
-	(*RematerializationStatus)(nil),           // 107: elephant.distribution.v1.RematerializationStatus
-	(*GetTypeConfigurationRequest)(nil),       // 108: elephant.distribution.v1.GetTypeConfigurationRequest
-	(*GetTypeConfigurationResponse)(nil),      // 109: elephant.distribution.v1.GetTypeConfigurationResponse
-	(*IndexGeneration)(nil),                   // 110: elephant.distribution.v1.IndexGeneration
-	(*IndexedDeliveryField)(nil),              // 111: elephant.distribution.v1.IndexedDeliveryField
-	(*CreateIndexGenerationRequest)(nil),      // 112: elephant.distribution.v1.CreateIndexGenerationRequest
-	(*CreateIndexGenerationResponse)(nil),     // 113: elephant.distribution.v1.CreateIndexGenerationResponse
-	(*ListIndexGenerationsRequest)(nil),       // 114: elephant.distribution.v1.ListIndexGenerationsRequest
-	(*ListIndexGenerationsResponse)(nil),      // 115: elephant.distribution.v1.ListIndexGenerationsResponse
-	(*IndexGenerationStatus)(nil),             // 116: elephant.distribution.v1.IndexGenerationStatus
-	(*ActivateIndexGenerationRequest)(nil),    // 117: elephant.distribution.v1.ActivateIndexGenerationRequest
-	(*ActivateIndexGenerationResponse)(nil),   // 118: elephant.distribution.v1.ActivateIndexGenerationResponse
-	(*DeleteIndexGenerationRequest)(nil),      // 119: elephant.distribution.v1.DeleteIndexGenerationRequest
-	(*DeleteIndexGenerationResponse)(nil),     // 120: elephant.distribution.v1.DeleteIndexGenerationResponse
-	nil,                                       // 121: elephant.distribution.v1.GetNewDocumentsRequest.SubsetEntry
-	nil,                                       // 122: elephant.distribution.v1.GetNewDocumentsRequest.RenditionsEntry
-	nil,                                       // 123: elephant.distribution.v1.GetDocumentRequest.RenditionsEntry
-	nil,                                       // 124: elephant.distribution.v1.GetDocumentVersionsRequest.SubsetEntry
-	nil,                                       // 125: elephant.distribution.v1.GetDocumentVersionsRequest.RenditionsEntry
-	nil,                                       // 126: elephant.distribution.v1.ListPublishedVersionsRequest.FacetsEntry
-	nil,                                       // 127: elephant.distribution.v1.ListPublishedVersionsRequest.SubsetEntry
-	nil,                                       // 128: elephant.distribution.v1.ListPublishedVersionsRequest.RenditionsEntry
-	nil,                                       // 129: elephant.distribution.v1.ListPlannedVersionsRequest.FacetsEntry
-	nil,                                       // 130: elephant.distribution.v1.ListPlannedVersionsRequest.SubsetEntry
-	nil,                                       // 131: elephant.distribution.v1.ListPlannedVersionsRequest.RenditionsEntry
-	nil,                                       // 132: elephant.distribution.v1.ExtractedValues.ValuesEntry
-	nil,                                       // 133: elephant.distribution.v1.RendererPolicy.AttributesEntry
-	nil,                                       // 134: elephant.distribution.v1.GetAllActiveSchemasRequest.KnownEntry
-	(*newsdoc.Document)(nil),                  // 135: newsdoc.Document
-	(*newsdoc.Block)(nil),                     // 136: newsdoc.Block
+	(*ListSyncSourcesRequest)(nil),            // 99: elephant.distribution.v1.ListSyncSourcesRequest
+	(*ListSyncSourcesResponse)(nil),           // 100: elephant.distribution.v1.ListSyncSourcesResponse
+	(*SyncSource)(nil),                        // 101: elephant.distribution.v1.SyncSource
+	(*IngestSource)(nil),                      // 102: elephant.distribution.v1.IngestSource
+	(*IngestSourceWriter)(nil),                // 103: elephant.distribution.v1.IngestSourceWriter
+	(*RegisterIngestSourceRequest)(nil),       // 104: elephant.distribution.v1.RegisterIngestSourceRequest
+	(*RegisterIngestSourceResponse)(nil),      // 105: elephant.distribution.v1.RegisterIngestSourceResponse
+	(*UpdateIngestSourceRequest)(nil),         // 106: elephant.distribution.v1.UpdateIngestSourceRequest
+	(*UpdateIngestSourceResponse)(nil),        // 107: elephant.distribution.v1.UpdateIngestSourceResponse
+	(*ListIngestSourcesRequest)(nil),          // 108: elephant.distribution.v1.ListIngestSourcesRequest
+	(*ListIngestSourcesResponse)(nil),         // 109: elephant.distribution.v1.ListIngestSourcesResponse
+	(*AddIngestSourceWriterRequest)(nil),      // 110: elephant.distribution.v1.AddIngestSourceWriterRequest
+	(*AddIngestSourceWriterResponse)(nil),     // 111: elephant.distribution.v1.AddIngestSourceWriterResponse
+	(*RemoveIngestSourceWriterRequest)(nil),   // 112: elephant.distribution.v1.RemoveIngestSourceWriterRequest
+	(*RemoveIngestSourceWriterResponse)(nil),  // 113: elephant.distribution.v1.RemoveIngestSourceWriterResponse
+	(*EraseDocumentRequest)(nil),              // 114: elephant.distribution.v1.EraseDocumentRequest
+	(*EraseDocumentResponse)(nil),             // 115: elephant.distribution.v1.EraseDocumentResponse
+	(*GetErasureStatusRequest)(nil),           // 116: elephant.distribution.v1.GetErasureStatusRequest
+	(*GetErasureStatusResponse)(nil),          // 117: elephant.distribution.v1.GetErasureStatusResponse
+	(*ErasureStatus)(nil),                     // 118: elephant.distribution.v1.ErasureStatus
+	(*DeliveryErasureObligation)(nil),         // 119: elephant.distribution.v1.DeliveryErasureObligation
+	(*RematerializePartitionRequest)(nil),     // 120: elephant.distribution.v1.RematerializePartitionRequest
+	(*RematerializePartitionResponse)(nil),    // 121: elephant.distribution.v1.RematerializePartitionResponse
+	(*RematerializationStatus)(nil),           // 122: elephant.distribution.v1.RematerializationStatus
+	(*GetTypeConfigurationRequest)(nil),       // 123: elephant.distribution.v1.GetTypeConfigurationRequest
+	(*GetTypeConfigurationResponse)(nil),      // 124: elephant.distribution.v1.GetTypeConfigurationResponse
+	(*IndexGeneration)(nil),                   // 125: elephant.distribution.v1.IndexGeneration
+	(*IndexedDeliveryField)(nil),              // 126: elephant.distribution.v1.IndexedDeliveryField
+	(*CreateIndexGenerationRequest)(nil),      // 127: elephant.distribution.v1.CreateIndexGenerationRequest
+	(*CreateIndexGenerationResponse)(nil),     // 128: elephant.distribution.v1.CreateIndexGenerationResponse
+	(*ListIndexGenerationsRequest)(nil),       // 129: elephant.distribution.v1.ListIndexGenerationsRequest
+	(*ListIndexGenerationsResponse)(nil),      // 130: elephant.distribution.v1.ListIndexGenerationsResponse
+	(*IndexGenerationStatus)(nil),             // 131: elephant.distribution.v1.IndexGenerationStatus
+	(*ActivateIndexGenerationRequest)(nil),    // 132: elephant.distribution.v1.ActivateIndexGenerationRequest
+	(*ActivateIndexGenerationResponse)(nil),   // 133: elephant.distribution.v1.ActivateIndexGenerationResponse
+	(*DeleteIndexGenerationRequest)(nil),      // 134: elephant.distribution.v1.DeleteIndexGenerationRequest
+	(*DeleteIndexGenerationResponse)(nil),     // 135: elephant.distribution.v1.DeleteIndexGenerationResponse
+	nil,                                       // 136: elephant.distribution.v1.GetNewDocumentsRequest.SubsetEntry
+	nil,                                       // 137: elephant.distribution.v1.GetNewDocumentsRequest.RenditionsEntry
+	nil,                                       // 138: elephant.distribution.v1.GetDocumentRequest.RenditionsEntry
+	nil,                                       // 139: elephant.distribution.v1.GetDocumentVersionsRequest.SubsetEntry
+	nil,                                       // 140: elephant.distribution.v1.GetDocumentVersionsRequest.RenditionsEntry
+	nil,                                       // 141: elephant.distribution.v1.ListPublishedVersionsRequest.FacetsEntry
+	nil,                                       // 142: elephant.distribution.v1.ListPublishedVersionsRequest.SubsetEntry
+	nil,                                       // 143: elephant.distribution.v1.ListPublishedVersionsRequest.RenditionsEntry
+	nil,                                       // 144: elephant.distribution.v1.ListPlannedVersionsRequest.FacetsEntry
+	nil,                                       // 145: elephant.distribution.v1.ListPlannedVersionsRequest.SubsetEntry
+	nil,                                       // 146: elephant.distribution.v1.ListPlannedVersionsRequest.RenditionsEntry
+	nil,                                       // 147: elephant.distribution.v1.ExtractedValues.ValuesEntry
+	nil,                                       // 148: elephant.distribution.v1.RendererPolicy.AttributesEntry
+	nil,                                       // 149: elephant.distribution.v1.GetAllActiveSchemasRequest.KnownEntry
+	(*newsdoc.Document)(nil),                  // 150: newsdoc.Document
+	(*newsdoc.Block)(nil),                     // 151: newsdoc.Block
 }
 var file_elephant_distribution_v1_service_proto_depIdxs = []int32{
-	121, // 0: elephant.distribution.v1.GetNewDocumentsRequest.subset:type_name -> elephant.distribution.v1.GetNewDocumentsRequest.SubsetEntry
-	122, // 1: elephant.distribution.v1.GetNewDocumentsRequest.renditions:type_name -> elephant.distribution.v1.GetNewDocumentsRequest.RenditionsEntry
-	123, // 2: elephant.distribution.v1.GetDocumentRequest.renditions:type_name -> elephant.distribution.v1.GetDocumentRequest.RenditionsEntry
-	135, // 3: elephant.distribution.v1.GetDocumentResponse.document:type_name -> newsdoc.Document
-	135, // 4: elephant.distribution.v1.PublishedVersion.document:type_name -> newsdoc.Document
+	136, // 0: elephant.distribution.v1.GetNewDocumentsRequest.subset:type_name -> elephant.distribution.v1.GetNewDocumentsRequest.SubsetEntry
+	137, // 1: elephant.distribution.v1.GetNewDocumentsRequest.renditions:type_name -> elephant.distribution.v1.GetNewDocumentsRequest.RenditionsEntry
+	138, // 2: elephant.distribution.v1.GetDocumentRequest.renditions:type_name -> elephant.distribution.v1.GetDocumentRequest.RenditionsEntry
+	150, // 3: elephant.distribution.v1.GetDocumentResponse.document:type_name -> newsdoc.Document
+	150, // 4: elephant.distribution.v1.PublishedVersion.document:type_name -> newsdoc.Document
 	38,  // 5: elephant.distribution.v1.PublishedVersion.subset:type_name -> elephant.distribution.v1.ExtractedValues
 	5,   // 6: elephant.distribution.v1.GetDocumentVersionsRequest.versions:type_name -> elephant.distribution.v1.DocumentVersionRef
-	124, // 7: elephant.distribution.v1.GetDocumentVersionsRequest.subset:type_name -> elephant.distribution.v1.GetDocumentVersionsRequest.SubsetEntry
-	125, // 8: elephant.distribution.v1.GetDocumentVersionsRequest.renditions:type_name -> elephant.distribution.v1.GetDocumentVersionsRequest.RenditionsEntry
-	135, // 9: elephant.distribution.v1.LoadedDocumentVersion.document:type_name -> newsdoc.Document
+	139, // 7: elephant.distribution.v1.GetDocumentVersionsRequest.subset:type_name -> elephant.distribution.v1.GetDocumentVersionsRequest.SubsetEntry
+	140, // 8: elephant.distribution.v1.GetDocumentVersionsRequest.renditions:type_name -> elephant.distribution.v1.GetDocumentVersionsRequest.RenditionsEntry
+	150, // 9: elephant.distribution.v1.LoadedDocumentVersion.document:type_name -> newsdoc.Document
 	38,  // 10: elephant.distribution.v1.LoadedDocumentVersion.subset:type_name -> elephant.distribution.v1.ExtractedValues
 	7,   // 11: elephant.distribution.v1.GetDocumentVersionsResponse.versions:type_name -> elephant.distribution.v1.LoadedDocumentVersion
-	126, // 12: elephant.distribution.v1.ListPublishedVersionsRequest.facets:type_name -> elephant.distribution.v1.ListPublishedVersionsRequest.FacetsEntry
-	127, // 13: elephant.distribution.v1.ListPublishedVersionsRequest.subset:type_name -> elephant.distribution.v1.ListPublishedVersionsRequest.SubsetEntry
-	128, // 14: elephant.distribution.v1.ListPublishedVersionsRequest.renditions:type_name -> elephant.distribution.v1.ListPublishedVersionsRequest.RenditionsEntry
+	141, // 12: elephant.distribution.v1.ListPublishedVersionsRequest.facets:type_name -> elephant.distribution.v1.ListPublishedVersionsRequest.FacetsEntry
+	142, // 13: elephant.distribution.v1.ListPublishedVersionsRequest.subset:type_name -> elephant.distribution.v1.ListPublishedVersionsRequest.SubsetEntry
+	143, // 14: elephant.distribution.v1.ListPublishedVersionsRequest.renditions:type_name -> elephant.distribution.v1.ListPublishedVersionsRequest.RenditionsEntry
 	4,   // 15: elephant.distribution.v1.ListPublishedVersionsResponse.items:type_name -> elephant.distribution.v1.PublishedVersion
-	129, // 16: elephant.distribution.v1.ListPlannedVersionsRequest.facets:type_name -> elephant.distribution.v1.ListPlannedVersionsRequest.FacetsEntry
-	130, // 17: elephant.distribution.v1.ListPlannedVersionsRequest.subset:type_name -> elephant.distribution.v1.ListPlannedVersionsRequest.SubsetEntry
-	131, // 18: elephant.distribution.v1.ListPlannedVersionsRequest.renditions:type_name -> elephant.distribution.v1.ListPlannedVersionsRequest.RenditionsEntry
+	144, // 16: elephant.distribution.v1.ListPlannedVersionsRequest.facets:type_name -> elephant.distribution.v1.ListPlannedVersionsRequest.FacetsEntry
+	145, // 17: elephant.distribution.v1.ListPlannedVersionsRequest.subset:type_name -> elephant.distribution.v1.ListPlannedVersionsRequest.SubsetEntry
+	146, // 18: elephant.distribution.v1.ListPlannedVersionsRequest.renditions:type_name -> elephant.distribution.v1.ListPlannedVersionsRequest.RenditionsEntry
 	4,   // 19: elephant.distribution.v1.ListPlannedVersionsResponse.items:type_name -> elephant.distribution.v1.PublishedVersion
 	14,  // 20: elephant.distribution.v1.CreateImportUploadRequest.files:type_name -> elephant.distribution.v1.ImportFile
 	16,  // 21: elephant.distribution.v1.CreateImportUploadResponse.files:type_name -> elephant.distribution.v1.ImportFileUpload
@@ -9735,10 +10666,10 @@ var file_elephant_distribution_v1_service_proto_depIdxs = []int32{
 	32,  // 25: elephant.distribution.v1.ListArchiveChunksResponse.chunks:type_name -> elephant.distribution.v1.ArchiveChunk
 	37,  // 26: elephant.distribution.v1.GetNewDocumentsResponse.items:type_name -> elephant.distribution.v1.DocumentItem
 	40,  // 27: elephant.distribution.v1.DocumentItem.event:type_name -> elephant.distribution.v1.DocumentEvent
-	135, // 28: elephant.distribution.v1.DocumentItem.document:type_name -> newsdoc.Document
+	150, // 28: elephant.distribution.v1.DocumentItem.document:type_name -> newsdoc.Document
 	38,  // 29: elephant.distribution.v1.DocumentItem.subset:type_name -> elephant.distribution.v1.ExtractedValues
-	132, // 30: elephant.distribution.v1.ExtractedValues.values:type_name -> elephant.distribution.v1.ExtractedValues.ValuesEntry
-	136, // 31: elephant.distribution.v1.ExtractedValue.block:type_name -> newsdoc.Block
+	147, // 30: elephant.distribution.v1.ExtractedValues.values:type_name -> elephant.distribution.v1.ExtractedValues.ValuesEntry
+	151, // 31: elephant.distribution.v1.ExtractedValue.block:type_name -> newsdoc.Block
 	43,  // 32: elephant.distribution.v1.GetSigningKeysResponse.keys:type_name -> elephant.distribution.v1.SigningKey
 	88,  // 33: elephant.distribution.v1.ConfigGenerationType.configuration:type_name -> elephant.distribution.v1.TypeConfiguration
 	47,  // 34: elephant.distribution.v1.RenditionConfiguration.sources:type_name -> elephant.distribution.v1.RenditionSource
@@ -9746,7 +10677,7 @@ var file_elephant_distribution_v1_service_proto_depIdxs = []int32{
 	51,  // 36: elephant.distribution.v1.RendererConfiguration.triggers:type_name -> elephant.distribution.v1.RendererTrigger
 	52,  // 37: elephant.distribution.v1.RendererConfiguration.policy:type_name -> elephant.distribution.v1.RendererPolicy
 	54,  // 38: elephant.distribution.v1.RendererConfiguration.circuit_breaker:type_name -> elephant.distribution.v1.RendererCircuitBreaker
-	133, // 39: elephant.distribution.v1.RendererPolicy.attributes:type_name -> elephant.distribution.v1.RendererPolicy.AttributesEntry
+	148, // 39: elephant.distribution.v1.RendererPolicy.attributes:type_name -> elephant.distribution.v1.RendererPolicy.AttributesEntry
 	55,  // 40: elephant.distribution.v1.SetRendererSecretResponse.status:type_name -> elephant.distribution.v1.RendererSecretStatus
 	55,  // 41: elephant.distribution.v1.ListRendererSecretsResponse.secrets:type_name -> elephant.distribution.v1.RendererSecretStatus
 	62,  // 42: elephant.distribution.v1.GrantEntitlementResponse.grant:type_name -> elephant.distribution.v1.EntitlementGrant
@@ -9771,116 +10702,135 @@ var file_elephant_distribution_v1_service_proto_depIdxs = []int32{
 	90,  // 61: elephant.distribution.v1.ActivateConfigGenerationResponse.layout_changes:type_name -> elephant.distribution.v1.LayoutChange
 	69,  // 62: elephant.distribution.v1.GetActiveConfigGenerationResponse.generation:type_name -> elephant.distribution.v1.ConfigGeneration
 	69,  // 63: elephant.distribution.v1.ListConfigGenerationsResponse.generations:type_name -> elephant.distribution.v1.ConfigGeneration
-	134, // 64: elephant.distribution.v1.GetAllActiveSchemasRequest.known:type_name -> elephant.distribution.v1.GetAllActiveSchemasRequest.KnownEntry
+	149, // 64: elephant.distribution.v1.GetAllActiveSchemasRequest.known:type_name -> elephant.distribution.v1.GetAllActiveSchemasRequest.KnownEntry
 	44,  // 65: elephant.distribution.v1.GetAllActiveSchemasResponse.schemas:type_name -> elephant.distribution.v1.Schema
 	93,  // 66: elephant.distribution.v1.TypeConfiguration.time_expressions:type_name -> elephant.distribution.v1.TypeTimeExpression
 	94,  // 67: elephant.distribution.v1.TypeConfiguration.label_expressions:type_name -> elephant.distribution.v1.LabelExpression
 	91,  // 68: elephant.distribution.v1.TypeConfiguration.facet_expressions:type_name -> elephant.distribution.v1.TypeFacetExpression
 	92,  // 69: elephant.distribution.v1.TypeConfiguration.delivery_fields:type_name -> elephant.distribution.v1.TypeDeliveryField
 	89,  // 70: elephant.distribution.v1.TypeConfiguration.index:type_name -> elephant.distribution.v1.TypeIndexSettings
-	103, // 71: elephant.distribution.v1.EraseDocumentResponse.status:type_name -> elephant.distribution.v1.ErasureStatus
-	103, // 72: elephant.distribution.v1.GetErasureStatusResponse.status:type_name -> elephant.distribution.v1.ErasureStatus
-	104, // 73: elephant.distribution.v1.ErasureStatus.pending_deliveries:type_name -> elephant.distribution.v1.DeliveryErasureObligation
-	107, // 74: elephant.distribution.v1.RematerializePartitionResponse.status:type_name -> elephant.distribution.v1.RematerializationStatus
-	88,  // 75: elephant.distribution.v1.GetTypeConfigurationResponse.configuration:type_name -> elephant.distribution.v1.TypeConfiguration
-	111, // 76: elephant.distribution.v1.IndexGeneration.delivery_fields:type_name -> elephant.distribution.v1.IndexedDeliveryField
-	110, // 77: elephant.distribution.v1.CreateIndexGenerationResponse.generation:type_name -> elephant.distribution.v1.IndexGeneration
-	116, // 78: elephant.distribution.v1.ListIndexGenerationsResponse.generations:type_name -> elephant.distribution.v1.IndexGenerationStatus
-	110, // 79: elephant.distribution.v1.IndexGenerationStatus.generation:type_name -> elephant.distribution.v1.IndexGeneration
-	110, // 80: elephant.distribution.v1.ActivateIndexGenerationResponse.generation:type_name -> elephant.distribution.v1.IndexGeneration
-	110, // 81: elephant.distribution.v1.DeleteIndexGenerationResponse.generation:type_name -> elephant.distribution.v1.IndexGeneration
-	35,  // 82: elephant.distribution.v1.GetNewDocumentsRequest.SubsetEntry.value:type_name -> elephant.distribution.v1.Subsets
-	1,   // 83: elephant.distribution.v1.GetNewDocumentsRequest.RenditionsEntry.value:type_name -> elephant.distribution.v1.RenditionParameters
-	1,   // 84: elephant.distribution.v1.GetDocumentRequest.RenditionsEntry.value:type_name -> elephant.distribution.v1.RenditionParameters
-	35,  // 85: elephant.distribution.v1.GetDocumentVersionsRequest.SubsetEntry.value:type_name -> elephant.distribution.v1.Subsets
-	1,   // 86: elephant.distribution.v1.GetDocumentVersionsRequest.RenditionsEntry.value:type_name -> elephant.distribution.v1.RenditionParameters
-	9,   // 87: elephant.distribution.v1.ListPublishedVersionsRequest.FacetsEntry.value:type_name -> elephant.distribution.v1.FacetValues
-	35,  // 88: elephant.distribution.v1.ListPublishedVersionsRequest.SubsetEntry.value:type_name -> elephant.distribution.v1.Subsets
-	1,   // 89: elephant.distribution.v1.ListPublishedVersionsRequest.RenditionsEntry.value:type_name -> elephant.distribution.v1.RenditionParameters
-	9,   // 90: elephant.distribution.v1.ListPlannedVersionsRequest.FacetsEntry.value:type_name -> elephant.distribution.v1.FacetValues
-	35,  // 91: elephant.distribution.v1.ListPlannedVersionsRequest.SubsetEntry.value:type_name -> elephant.distribution.v1.Subsets
-	1,   // 92: elephant.distribution.v1.ListPlannedVersionsRequest.RenditionsEntry.value:type_name -> elephant.distribution.v1.RenditionParameters
-	39,  // 93: elephant.distribution.v1.ExtractedValues.ValuesEntry.value:type_name -> elephant.distribution.v1.ExtractedValue
-	53,  // 94: elephant.distribution.v1.RendererPolicy.AttributesEntry.value:type_name -> elephant.distribution.v1.RendererAttributes
-	70,  // 95: elephant.distribution.v1.ConfigurationService.RegisterConfigGeneration:input_type -> elephant.distribution.v1.RegisterConfigGenerationRequest
-	76,  // 96: elephant.distribution.v1.ConfigurationService.ActivateConfigGeneration:input_type -> elephant.distribution.v1.ActivateConfigGenerationRequest
-	78,  // 97: elephant.distribution.v1.ConfigurationService.GetActiveConfigGeneration:input_type -> elephant.distribution.v1.GetActiveConfigGenerationRequest
-	80,  // 98: elephant.distribution.v1.ConfigurationService.ListConfigGenerations:input_type -> elephant.distribution.v1.ListConfigGenerationsRequest
-	82,  // 99: elephant.distribution.v1.ConfigurationService.GetSchema:input_type -> elephant.distribution.v1.GetSchemaRequest
-	84,  // 100: elephant.distribution.v1.ConfigurationService.GetAllActiveSchemas:input_type -> elephant.distribution.v1.GetAllActiveSchemasRequest
-	86,  // 101: elephant.distribution.v1.ConfigurationService.GetDocumentTypes:input_type -> elephant.distribution.v1.GetDocumentTypesRequest
-	108, // 102: elephant.distribution.v1.ConfigurationService.GetTypeConfiguration:input_type -> elephant.distribution.v1.GetTypeConfigurationRequest
-	56,  // 103: elephant.distribution.v1.ConfigurationService.SetRendererSecret:input_type -> elephant.distribution.v1.SetRendererSecretRequest
-	58,  // 104: elephant.distribution.v1.ConfigurationService.DeleteRendererSecret:input_type -> elephant.distribution.v1.DeleteRendererSecretRequest
-	60,  // 105: elephant.distribution.v1.ConfigurationService.ListRendererSecrets:input_type -> elephant.distribution.v1.ListRendererSecretsRequest
-	63,  // 106: elephant.distribution.v1.ConfigurationService.GrantEntitlement:input_type -> elephant.distribution.v1.GrantEntitlementRequest
-	65,  // 107: elephant.distribution.v1.ConfigurationService.RevokeEntitlement:input_type -> elephant.distribution.v1.RevokeEntitlementRequest
-	67,  // 108: elephant.distribution.v1.ConfigurationService.ListEntitlementGrants:input_type -> elephant.distribution.v1.ListEntitlementGrantsRequest
-	95,  // 109: elephant.distribution.v1.ConfigurationService.SetSyncState:input_type -> elephant.distribution.v1.SetSyncStateRequest
-	97,  // 110: elephant.distribution.v1.ConfigurationService.GetSyncStatus:input_type -> elephant.distribution.v1.GetSyncStatusRequest
-	99,  // 111: elephant.distribution.v1.ConfigurationService.EraseDocument:input_type -> elephant.distribution.v1.EraseDocumentRequest
-	101, // 112: elephant.distribution.v1.ConfigurationService.GetErasureStatus:input_type -> elephant.distribution.v1.GetErasureStatusRequest
-	105, // 113: elephant.distribution.v1.ConfigurationService.RematerializePartition:input_type -> elephant.distribution.v1.RematerializePartitionRequest
-	112, // 114: elephant.distribution.v1.ConfigurationService.CreateIndexGeneration:input_type -> elephant.distribution.v1.CreateIndexGenerationRequest
-	114, // 115: elephant.distribution.v1.ConfigurationService.ListIndexGenerations:input_type -> elephant.distribution.v1.ListIndexGenerationsRequest
-	117, // 116: elephant.distribution.v1.ConfigurationService.ActivateIndexGeneration:input_type -> elephant.distribution.v1.ActivateIndexGenerationRequest
-	119, // 117: elephant.distribution.v1.ConfigurationService.DeleteIndexGeneration:input_type -> elephant.distribution.v1.DeleteIndexGenerationRequest
-	0,   // 118: elephant.distribution.v1.ContentService.GetNewDocuments:input_type -> elephant.distribution.v1.GetNewDocumentsRequest
-	41,  // 119: elephant.distribution.v1.ContentService.GetSigningKeys:input_type -> elephant.distribution.v1.GetSigningKeysRequest
-	2,   // 120: elephant.distribution.v1.ContentService.GetDocument:input_type -> elephant.distribution.v1.GetDocumentRequest
-	15,  // 121: elephant.distribution.v1.ContentService.CreateImportUpload:input_type -> elephant.distribution.v1.CreateImportUploadRequest
-	18,  // 122: elephant.distribution.v1.ContentService.FinalizeImportUpload:input_type -> elephant.distribution.v1.FinalizeImportUploadRequest
-	20,  // 123: elephant.distribution.v1.ContentService.GetImportStatus:input_type -> elephant.distribution.v1.GetImportStatusRequest
-	22,  // 124: elephant.distribution.v1.ContentService.ListImports:input_type -> elephant.distribution.v1.ListImportsRequest
-	23,  // 125: elephant.distribution.v1.ContentService.CancelImport:input_type -> elephant.distribution.v1.CancelImportRequest
-	10,  // 126: elephant.distribution.v1.ContentService.ListPublishedVersions:input_type -> elephant.distribution.v1.ListPublishedVersionsRequest
-	12,  // 127: elephant.distribution.v1.ContentService.ListPlannedVersions:input_type -> elephant.distribution.v1.ListPlannedVersionsRequest
-	6,   // 128: elephant.distribution.v1.ContentService.GetDocumentVersions:input_type -> elephant.distribution.v1.GetDocumentVersionsRequest
-	27,  // 129: elephant.distribution.v1.ArchiveService.ListArchivedDocuments:input_type -> elephant.distribution.v1.ListArchivedDocumentsRequest
-	30,  // 130: elephant.distribution.v1.ArchiveService.ListArchiveChunks:input_type -> elephant.distribution.v1.ListArchiveChunksRequest
-	33,  // 131: elephant.distribution.v1.ArchiveService.GetArchivedDocument:input_type -> elephant.distribution.v1.GetArchivedDocumentRequest
-	71,  // 132: elephant.distribution.v1.ConfigurationService.RegisterConfigGeneration:output_type -> elephant.distribution.v1.RegisterConfigGenerationResponse
-	77,  // 133: elephant.distribution.v1.ConfigurationService.ActivateConfigGeneration:output_type -> elephant.distribution.v1.ActivateConfigGenerationResponse
-	79,  // 134: elephant.distribution.v1.ConfigurationService.GetActiveConfigGeneration:output_type -> elephant.distribution.v1.GetActiveConfigGenerationResponse
-	81,  // 135: elephant.distribution.v1.ConfigurationService.ListConfigGenerations:output_type -> elephant.distribution.v1.ListConfigGenerationsResponse
-	83,  // 136: elephant.distribution.v1.ConfigurationService.GetSchema:output_type -> elephant.distribution.v1.GetSchemaResponse
-	85,  // 137: elephant.distribution.v1.ConfigurationService.GetAllActiveSchemas:output_type -> elephant.distribution.v1.GetAllActiveSchemasResponse
-	87,  // 138: elephant.distribution.v1.ConfigurationService.GetDocumentTypes:output_type -> elephant.distribution.v1.GetDocumentTypesResponse
-	109, // 139: elephant.distribution.v1.ConfigurationService.GetTypeConfiguration:output_type -> elephant.distribution.v1.GetTypeConfigurationResponse
-	57,  // 140: elephant.distribution.v1.ConfigurationService.SetRendererSecret:output_type -> elephant.distribution.v1.SetRendererSecretResponse
-	59,  // 141: elephant.distribution.v1.ConfigurationService.DeleteRendererSecret:output_type -> elephant.distribution.v1.DeleteRendererSecretResponse
-	61,  // 142: elephant.distribution.v1.ConfigurationService.ListRendererSecrets:output_type -> elephant.distribution.v1.ListRendererSecretsResponse
-	64,  // 143: elephant.distribution.v1.ConfigurationService.GrantEntitlement:output_type -> elephant.distribution.v1.GrantEntitlementResponse
-	66,  // 144: elephant.distribution.v1.ConfigurationService.RevokeEntitlement:output_type -> elephant.distribution.v1.RevokeEntitlementResponse
-	68,  // 145: elephant.distribution.v1.ConfigurationService.ListEntitlementGrants:output_type -> elephant.distribution.v1.ListEntitlementGrantsResponse
-	96,  // 146: elephant.distribution.v1.ConfigurationService.SetSyncState:output_type -> elephant.distribution.v1.SetSyncStateResponse
-	98,  // 147: elephant.distribution.v1.ConfigurationService.GetSyncStatus:output_type -> elephant.distribution.v1.GetSyncStatusResponse
-	100, // 148: elephant.distribution.v1.ConfigurationService.EraseDocument:output_type -> elephant.distribution.v1.EraseDocumentResponse
-	102, // 149: elephant.distribution.v1.ConfigurationService.GetErasureStatus:output_type -> elephant.distribution.v1.GetErasureStatusResponse
-	106, // 150: elephant.distribution.v1.ConfigurationService.RematerializePartition:output_type -> elephant.distribution.v1.RematerializePartitionResponse
-	113, // 151: elephant.distribution.v1.ConfigurationService.CreateIndexGeneration:output_type -> elephant.distribution.v1.CreateIndexGenerationResponse
-	115, // 152: elephant.distribution.v1.ConfigurationService.ListIndexGenerations:output_type -> elephant.distribution.v1.ListIndexGenerationsResponse
-	118, // 153: elephant.distribution.v1.ConfigurationService.ActivateIndexGeneration:output_type -> elephant.distribution.v1.ActivateIndexGenerationResponse
-	120, // 154: elephant.distribution.v1.ConfigurationService.DeleteIndexGeneration:output_type -> elephant.distribution.v1.DeleteIndexGenerationResponse
-	36,  // 155: elephant.distribution.v1.ContentService.GetNewDocuments:output_type -> elephant.distribution.v1.GetNewDocumentsResponse
-	42,  // 156: elephant.distribution.v1.ContentService.GetSigningKeys:output_type -> elephant.distribution.v1.GetSigningKeysResponse
-	3,   // 157: elephant.distribution.v1.ContentService.GetDocument:output_type -> elephant.distribution.v1.GetDocumentResponse
-	17,  // 158: elephant.distribution.v1.ContentService.CreateImportUpload:output_type -> elephant.distribution.v1.CreateImportUploadResponse
-	19,  // 159: elephant.distribution.v1.ContentService.FinalizeImportUpload:output_type -> elephant.distribution.v1.FinalizeImportUploadResponse
-	21,  // 160: elephant.distribution.v1.ContentService.GetImportStatus:output_type -> elephant.distribution.v1.GetImportStatusResponse
-	25,  // 161: elephant.distribution.v1.ContentService.ListImports:output_type -> elephant.distribution.v1.ListImportsResponse
-	24,  // 162: elephant.distribution.v1.ContentService.CancelImport:output_type -> elephant.distribution.v1.CancelImportResponse
-	11,  // 163: elephant.distribution.v1.ContentService.ListPublishedVersions:output_type -> elephant.distribution.v1.ListPublishedVersionsResponse
-	13,  // 164: elephant.distribution.v1.ContentService.ListPlannedVersions:output_type -> elephant.distribution.v1.ListPlannedVersionsResponse
-	8,   // 165: elephant.distribution.v1.ContentService.GetDocumentVersions:output_type -> elephant.distribution.v1.GetDocumentVersionsResponse
-	28,  // 166: elephant.distribution.v1.ArchiveService.ListArchivedDocuments:output_type -> elephant.distribution.v1.ListArchivedDocumentsResponse
-	31,  // 167: elephant.distribution.v1.ArchiveService.ListArchiveChunks:output_type -> elephant.distribution.v1.ListArchiveChunksResponse
-	34,  // 168: elephant.distribution.v1.ArchiveService.GetArchivedDocument:output_type -> elephant.distribution.v1.GetArchivedDocumentResponse
-	132, // [132:169] is the sub-list for method output_type
-	95,  // [95:132] is the sub-list for method input_type
-	95,  // [95:95] is the sub-list for extension type_name
-	95,  // [95:95] is the sub-list for extension extendee
-	0,   // [0:95] is the sub-list for field type_name
+	101, // 71: elephant.distribution.v1.ListSyncSourcesResponse.sources:type_name -> elephant.distribution.v1.SyncSource
+	103, // 72: elephant.distribution.v1.IngestSource.writers:type_name -> elephant.distribution.v1.IngestSourceWriter
+	102, // 73: elephant.distribution.v1.RegisterIngestSourceResponse.source:type_name -> elephant.distribution.v1.IngestSource
+	102, // 74: elephant.distribution.v1.UpdateIngestSourceResponse.source:type_name -> elephant.distribution.v1.IngestSource
+	102, // 75: elephant.distribution.v1.ListIngestSourcesResponse.sources:type_name -> elephant.distribution.v1.IngestSource
+	103, // 76: elephant.distribution.v1.AddIngestSourceWriterResponse.writer:type_name -> elephant.distribution.v1.IngestSourceWriter
+	103, // 77: elephant.distribution.v1.RemoveIngestSourceWriterResponse.writer:type_name -> elephant.distribution.v1.IngestSourceWriter
+	118, // 78: elephant.distribution.v1.EraseDocumentResponse.status:type_name -> elephant.distribution.v1.ErasureStatus
+	118, // 79: elephant.distribution.v1.GetErasureStatusResponse.status:type_name -> elephant.distribution.v1.ErasureStatus
+	119, // 80: elephant.distribution.v1.ErasureStatus.pending_deliveries:type_name -> elephant.distribution.v1.DeliveryErasureObligation
+	122, // 81: elephant.distribution.v1.RematerializePartitionResponse.status:type_name -> elephant.distribution.v1.RematerializationStatus
+	88,  // 82: elephant.distribution.v1.GetTypeConfigurationResponse.configuration:type_name -> elephant.distribution.v1.TypeConfiguration
+	126, // 83: elephant.distribution.v1.IndexGeneration.delivery_fields:type_name -> elephant.distribution.v1.IndexedDeliveryField
+	125, // 84: elephant.distribution.v1.CreateIndexGenerationResponse.generation:type_name -> elephant.distribution.v1.IndexGeneration
+	131, // 85: elephant.distribution.v1.ListIndexGenerationsResponse.generations:type_name -> elephant.distribution.v1.IndexGenerationStatus
+	125, // 86: elephant.distribution.v1.IndexGenerationStatus.generation:type_name -> elephant.distribution.v1.IndexGeneration
+	125, // 87: elephant.distribution.v1.ActivateIndexGenerationResponse.generation:type_name -> elephant.distribution.v1.IndexGeneration
+	125, // 88: elephant.distribution.v1.DeleteIndexGenerationResponse.generation:type_name -> elephant.distribution.v1.IndexGeneration
+	35,  // 89: elephant.distribution.v1.GetNewDocumentsRequest.SubsetEntry.value:type_name -> elephant.distribution.v1.Subsets
+	1,   // 90: elephant.distribution.v1.GetNewDocumentsRequest.RenditionsEntry.value:type_name -> elephant.distribution.v1.RenditionParameters
+	1,   // 91: elephant.distribution.v1.GetDocumentRequest.RenditionsEntry.value:type_name -> elephant.distribution.v1.RenditionParameters
+	35,  // 92: elephant.distribution.v1.GetDocumentVersionsRequest.SubsetEntry.value:type_name -> elephant.distribution.v1.Subsets
+	1,   // 93: elephant.distribution.v1.GetDocumentVersionsRequest.RenditionsEntry.value:type_name -> elephant.distribution.v1.RenditionParameters
+	9,   // 94: elephant.distribution.v1.ListPublishedVersionsRequest.FacetsEntry.value:type_name -> elephant.distribution.v1.FacetValues
+	35,  // 95: elephant.distribution.v1.ListPublishedVersionsRequest.SubsetEntry.value:type_name -> elephant.distribution.v1.Subsets
+	1,   // 96: elephant.distribution.v1.ListPublishedVersionsRequest.RenditionsEntry.value:type_name -> elephant.distribution.v1.RenditionParameters
+	9,   // 97: elephant.distribution.v1.ListPlannedVersionsRequest.FacetsEntry.value:type_name -> elephant.distribution.v1.FacetValues
+	35,  // 98: elephant.distribution.v1.ListPlannedVersionsRequest.SubsetEntry.value:type_name -> elephant.distribution.v1.Subsets
+	1,   // 99: elephant.distribution.v1.ListPlannedVersionsRequest.RenditionsEntry.value:type_name -> elephant.distribution.v1.RenditionParameters
+	39,  // 100: elephant.distribution.v1.ExtractedValues.ValuesEntry.value:type_name -> elephant.distribution.v1.ExtractedValue
+	53,  // 101: elephant.distribution.v1.RendererPolicy.AttributesEntry.value:type_name -> elephant.distribution.v1.RendererAttributes
+	70,  // 102: elephant.distribution.v1.ConfigurationService.RegisterConfigGeneration:input_type -> elephant.distribution.v1.RegisterConfigGenerationRequest
+	76,  // 103: elephant.distribution.v1.ConfigurationService.ActivateConfigGeneration:input_type -> elephant.distribution.v1.ActivateConfigGenerationRequest
+	78,  // 104: elephant.distribution.v1.ConfigurationService.GetActiveConfigGeneration:input_type -> elephant.distribution.v1.GetActiveConfigGenerationRequest
+	80,  // 105: elephant.distribution.v1.ConfigurationService.ListConfigGenerations:input_type -> elephant.distribution.v1.ListConfigGenerationsRequest
+	82,  // 106: elephant.distribution.v1.ConfigurationService.GetSchema:input_type -> elephant.distribution.v1.GetSchemaRequest
+	84,  // 107: elephant.distribution.v1.ConfigurationService.GetAllActiveSchemas:input_type -> elephant.distribution.v1.GetAllActiveSchemasRequest
+	86,  // 108: elephant.distribution.v1.ConfigurationService.GetDocumentTypes:input_type -> elephant.distribution.v1.GetDocumentTypesRequest
+	123, // 109: elephant.distribution.v1.ConfigurationService.GetTypeConfiguration:input_type -> elephant.distribution.v1.GetTypeConfigurationRequest
+	56,  // 110: elephant.distribution.v1.ConfigurationService.SetRendererSecret:input_type -> elephant.distribution.v1.SetRendererSecretRequest
+	58,  // 111: elephant.distribution.v1.ConfigurationService.DeleteRendererSecret:input_type -> elephant.distribution.v1.DeleteRendererSecretRequest
+	60,  // 112: elephant.distribution.v1.ConfigurationService.ListRendererSecrets:input_type -> elephant.distribution.v1.ListRendererSecretsRequest
+	63,  // 113: elephant.distribution.v1.ConfigurationService.GrantEntitlement:input_type -> elephant.distribution.v1.GrantEntitlementRequest
+	65,  // 114: elephant.distribution.v1.ConfigurationService.RevokeEntitlement:input_type -> elephant.distribution.v1.RevokeEntitlementRequest
+	67,  // 115: elephant.distribution.v1.ConfigurationService.ListEntitlementGrants:input_type -> elephant.distribution.v1.ListEntitlementGrantsRequest
+	104, // 116: elephant.distribution.v1.ConfigurationService.RegisterIngestSource:input_type -> elephant.distribution.v1.RegisterIngestSourceRequest
+	106, // 117: elephant.distribution.v1.ConfigurationService.UpdateIngestSource:input_type -> elephant.distribution.v1.UpdateIngestSourceRequest
+	108, // 118: elephant.distribution.v1.ConfigurationService.ListIngestSources:input_type -> elephant.distribution.v1.ListIngestSourcesRequest
+	110, // 119: elephant.distribution.v1.ConfigurationService.AddIngestSourceWriter:input_type -> elephant.distribution.v1.AddIngestSourceWriterRequest
+	112, // 120: elephant.distribution.v1.ConfigurationService.RemoveIngestSourceWriter:input_type -> elephant.distribution.v1.RemoveIngestSourceWriterRequest
+	95,  // 121: elephant.distribution.v1.ConfigurationService.SetSyncState:input_type -> elephant.distribution.v1.SetSyncStateRequest
+	97,  // 122: elephant.distribution.v1.ConfigurationService.GetSyncStatus:input_type -> elephant.distribution.v1.GetSyncStatusRequest
+	99,  // 123: elephant.distribution.v1.ConfigurationService.ListSyncSources:input_type -> elephant.distribution.v1.ListSyncSourcesRequest
+	114, // 124: elephant.distribution.v1.ConfigurationService.EraseDocument:input_type -> elephant.distribution.v1.EraseDocumentRequest
+	116, // 125: elephant.distribution.v1.ConfigurationService.GetErasureStatus:input_type -> elephant.distribution.v1.GetErasureStatusRequest
+	120, // 126: elephant.distribution.v1.ConfigurationService.RematerializePartition:input_type -> elephant.distribution.v1.RematerializePartitionRequest
+	127, // 127: elephant.distribution.v1.ConfigurationService.CreateIndexGeneration:input_type -> elephant.distribution.v1.CreateIndexGenerationRequest
+	129, // 128: elephant.distribution.v1.ConfigurationService.ListIndexGenerations:input_type -> elephant.distribution.v1.ListIndexGenerationsRequest
+	132, // 129: elephant.distribution.v1.ConfigurationService.ActivateIndexGeneration:input_type -> elephant.distribution.v1.ActivateIndexGenerationRequest
+	134, // 130: elephant.distribution.v1.ConfigurationService.DeleteIndexGeneration:input_type -> elephant.distribution.v1.DeleteIndexGenerationRequest
+	0,   // 131: elephant.distribution.v1.ContentService.GetNewDocuments:input_type -> elephant.distribution.v1.GetNewDocumentsRequest
+	41,  // 132: elephant.distribution.v1.ContentService.GetSigningKeys:input_type -> elephant.distribution.v1.GetSigningKeysRequest
+	2,   // 133: elephant.distribution.v1.ContentService.GetDocument:input_type -> elephant.distribution.v1.GetDocumentRequest
+	15,  // 134: elephant.distribution.v1.ContentService.CreateImportUpload:input_type -> elephant.distribution.v1.CreateImportUploadRequest
+	18,  // 135: elephant.distribution.v1.ContentService.FinalizeImportUpload:input_type -> elephant.distribution.v1.FinalizeImportUploadRequest
+	20,  // 136: elephant.distribution.v1.ContentService.GetImportStatus:input_type -> elephant.distribution.v1.GetImportStatusRequest
+	22,  // 137: elephant.distribution.v1.ContentService.ListImports:input_type -> elephant.distribution.v1.ListImportsRequest
+	23,  // 138: elephant.distribution.v1.ContentService.CancelImport:input_type -> elephant.distribution.v1.CancelImportRequest
+	10,  // 139: elephant.distribution.v1.ContentService.ListPublishedVersions:input_type -> elephant.distribution.v1.ListPublishedVersionsRequest
+	12,  // 140: elephant.distribution.v1.ContentService.ListPlannedVersions:input_type -> elephant.distribution.v1.ListPlannedVersionsRequest
+	6,   // 141: elephant.distribution.v1.ContentService.GetDocumentVersions:input_type -> elephant.distribution.v1.GetDocumentVersionsRequest
+	27,  // 142: elephant.distribution.v1.ArchiveService.ListArchivedDocuments:input_type -> elephant.distribution.v1.ListArchivedDocumentsRequest
+	30,  // 143: elephant.distribution.v1.ArchiveService.ListArchiveChunks:input_type -> elephant.distribution.v1.ListArchiveChunksRequest
+	33,  // 144: elephant.distribution.v1.ArchiveService.GetArchivedDocument:input_type -> elephant.distribution.v1.GetArchivedDocumentRequest
+	71,  // 145: elephant.distribution.v1.ConfigurationService.RegisterConfigGeneration:output_type -> elephant.distribution.v1.RegisterConfigGenerationResponse
+	77,  // 146: elephant.distribution.v1.ConfigurationService.ActivateConfigGeneration:output_type -> elephant.distribution.v1.ActivateConfigGenerationResponse
+	79,  // 147: elephant.distribution.v1.ConfigurationService.GetActiveConfigGeneration:output_type -> elephant.distribution.v1.GetActiveConfigGenerationResponse
+	81,  // 148: elephant.distribution.v1.ConfigurationService.ListConfigGenerations:output_type -> elephant.distribution.v1.ListConfigGenerationsResponse
+	83,  // 149: elephant.distribution.v1.ConfigurationService.GetSchema:output_type -> elephant.distribution.v1.GetSchemaResponse
+	85,  // 150: elephant.distribution.v1.ConfigurationService.GetAllActiveSchemas:output_type -> elephant.distribution.v1.GetAllActiveSchemasResponse
+	87,  // 151: elephant.distribution.v1.ConfigurationService.GetDocumentTypes:output_type -> elephant.distribution.v1.GetDocumentTypesResponse
+	124, // 152: elephant.distribution.v1.ConfigurationService.GetTypeConfiguration:output_type -> elephant.distribution.v1.GetTypeConfigurationResponse
+	57,  // 153: elephant.distribution.v1.ConfigurationService.SetRendererSecret:output_type -> elephant.distribution.v1.SetRendererSecretResponse
+	59,  // 154: elephant.distribution.v1.ConfigurationService.DeleteRendererSecret:output_type -> elephant.distribution.v1.DeleteRendererSecretResponse
+	61,  // 155: elephant.distribution.v1.ConfigurationService.ListRendererSecrets:output_type -> elephant.distribution.v1.ListRendererSecretsResponse
+	64,  // 156: elephant.distribution.v1.ConfigurationService.GrantEntitlement:output_type -> elephant.distribution.v1.GrantEntitlementResponse
+	66,  // 157: elephant.distribution.v1.ConfigurationService.RevokeEntitlement:output_type -> elephant.distribution.v1.RevokeEntitlementResponse
+	68,  // 158: elephant.distribution.v1.ConfigurationService.ListEntitlementGrants:output_type -> elephant.distribution.v1.ListEntitlementGrantsResponse
+	105, // 159: elephant.distribution.v1.ConfigurationService.RegisterIngestSource:output_type -> elephant.distribution.v1.RegisterIngestSourceResponse
+	107, // 160: elephant.distribution.v1.ConfigurationService.UpdateIngestSource:output_type -> elephant.distribution.v1.UpdateIngestSourceResponse
+	109, // 161: elephant.distribution.v1.ConfigurationService.ListIngestSources:output_type -> elephant.distribution.v1.ListIngestSourcesResponse
+	111, // 162: elephant.distribution.v1.ConfigurationService.AddIngestSourceWriter:output_type -> elephant.distribution.v1.AddIngestSourceWriterResponse
+	113, // 163: elephant.distribution.v1.ConfigurationService.RemoveIngestSourceWriter:output_type -> elephant.distribution.v1.RemoveIngestSourceWriterResponse
+	96,  // 164: elephant.distribution.v1.ConfigurationService.SetSyncState:output_type -> elephant.distribution.v1.SetSyncStateResponse
+	98,  // 165: elephant.distribution.v1.ConfigurationService.GetSyncStatus:output_type -> elephant.distribution.v1.GetSyncStatusResponse
+	100, // 166: elephant.distribution.v1.ConfigurationService.ListSyncSources:output_type -> elephant.distribution.v1.ListSyncSourcesResponse
+	115, // 167: elephant.distribution.v1.ConfigurationService.EraseDocument:output_type -> elephant.distribution.v1.EraseDocumentResponse
+	117, // 168: elephant.distribution.v1.ConfigurationService.GetErasureStatus:output_type -> elephant.distribution.v1.GetErasureStatusResponse
+	121, // 169: elephant.distribution.v1.ConfigurationService.RematerializePartition:output_type -> elephant.distribution.v1.RematerializePartitionResponse
+	128, // 170: elephant.distribution.v1.ConfigurationService.CreateIndexGeneration:output_type -> elephant.distribution.v1.CreateIndexGenerationResponse
+	130, // 171: elephant.distribution.v1.ConfigurationService.ListIndexGenerations:output_type -> elephant.distribution.v1.ListIndexGenerationsResponse
+	133, // 172: elephant.distribution.v1.ConfigurationService.ActivateIndexGeneration:output_type -> elephant.distribution.v1.ActivateIndexGenerationResponse
+	135, // 173: elephant.distribution.v1.ConfigurationService.DeleteIndexGeneration:output_type -> elephant.distribution.v1.DeleteIndexGenerationResponse
+	36,  // 174: elephant.distribution.v1.ContentService.GetNewDocuments:output_type -> elephant.distribution.v1.GetNewDocumentsResponse
+	42,  // 175: elephant.distribution.v1.ContentService.GetSigningKeys:output_type -> elephant.distribution.v1.GetSigningKeysResponse
+	3,   // 176: elephant.distribution.v1.ContentService.GetDocument:output_type -> elephant.distribution.v1.GetDocumentResponse
+	17,  // 177: elephant.distribution.v1.ContentService.CreateImportUpload:output_type -> elephant.distribution.v1.CreateImportUploadResponse
+	19,  // 178: elephant.distribution.v1.ContentService.FinalizeImportUpload:output_type -> elephant.distribution.v1.FinalizeImportUploadResponse
+	21,  // 179: elephant.distribution.v1.ContentService.GetImportStatus:output_type -> elephant.distribution.v1.GetImportStatusResponse
+	25,  // 180: elephant.distribution.v1.ContentService.ListImports:output_type -> elephant.distribution.v1.ListImportsResponse
+	24,  // 181: elephant.distribution.v1.ContentService.CancelImport:output_type -> elephant.distribution.v1.CancelImportResponse
+	11,  // 182: elephant.distribution.v1.ContentService.ListPublishedVersions:output_type -> elephant.distribution.v1.ListPublishedVersionsResponse
+	13,  // 183: elephant.distribution.v1.ContentService.ListPlannedVersions:output_type -> elephant.distribution.v1.ListPlannedVersionsResponse
+	8,   // 184: elephant.distribution.v1.ContentService.GetDocumentVersions:output_type -> elephant.distribution.v1.GetDocumentVersionsResponse
+	28,  // 185: elephant.distribution.v1.ArchiveService.ListArchivedDocuments:output_type -> elephant.distribution.v1.ListArchivedDocumentsResponse
+	31,  // 186: elephant.distribution.v1.ArchiveService.ListArchiveChunks:output_type -> elephant.distribution.v1.ListArchiveChunksResponse
+	34,  // 187: elephant.distribution.v1.ArchiveService.GetArchivedDocument:output_type -> elephant.distribution.v1.GetArchivedDocumentResponse
+	145, // [145:188] is the sub-list for method output_type
+	102, // [102:145] is the sub-list for method input_type
+	102, // [102:102] is the sub-list for extension type_name
+	102, // [102:102] is the sub-list for extension extendee
+	0,   // [0:102] is the sub-list for field type_name
 }
 
 func init() { file_elephant_distribution_v1_service_proto_init() }
@@ -9888,13 +10838,14 @@ func file_elephant_distribution_v1_service_proto_init() {
 	if File_elephant_distribution_v1_service_proto != nil {
 		return
 	}
+	file_elephant_distribution_v1_service_proto_msgTypes[106].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_elephant_distribution_v1_service_proto_rawDesc), len(file_elephant_distribution_v1_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   135,
+			NumMessages:   150,
 			NumExtensions: 0,
 			NumServices:   3,
 		},

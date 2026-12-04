@@ -4,6 +4,36 @@ The log starts at v0.0.11, the earliest release listed here; releases before
 that are not reconstructed. The entries are derived from the release tags, and
 the linked pull requests hold the detail.
 
+## [v0.6.0] - Unreleased
+
+Changes:
+
+- Distribution gains `IngestService`, through which a producer that is not a
+  repository publishes: `Publish`, `Unpublish` and `Delete` at a caller-stated
+  chain position, checked against the document's chain head, and
+  `GetChainHead` to resume from. Every RPC requires the new `dist_ingest`
+  scope, which `dist_admin` does not stand in for, and a writer binding to the
+  named source. The service comment documents the refusal reasons:
+  `not_a_writer`, `refused_owner`, `position_conflict` (with the head in the
+  error meta), `source_suspended`, `unconfigured_type`, `too_large` and
+  `rate_limited`.
+- Distribution's `ConfigurationService` gains `RegisterIngestSource`,
+  `UpdateIngestSource` (suspension), `ListIngestSources`,
+  `AddIngestSourceWriter` and `RemoveIngestSourceWriter`. A writer is a
+  `core://application/<client id>` subject, and a source name that a sync
+  source or an import already uses is refused with
+  `reason=source_name_taken`.
+- Distribution's sync control is keyed by source: `SetSyncStateRequest` and
+  `GetSyncStatusRequest` gain `source`, empty meaning the primary so that an
+  existing caller is unaffected, and `GetSyncStatusResponse.source` names the
+  source reported on. `ConfigurationService.ListSyncSources` lists the
+  repositories the deployment follows, each as a `SyncSource` with its worker
+  state and handover status.
+- Distribution's `RenditionSource` gains `owners`, which restricts a source to
+  documents owned by the named sync or ingest sources, so that one generation
+  can resolve the same image link against a different asset namespace per
+  owner.
+
 ## [v0.5.0] - 2026-11-30
 
 **Breaking:** hub's `HubService.GetArtifactAsset` and `GetDocumentation` are

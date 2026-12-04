@@ -79,12 +79,30 @@ const (
 	// ConfigurationServiceListEntitlementGrantsProcedure is the fully-qualified name of the
 	// ConfigurationService's ListEntitlementGrants RPC.
 	ConfigurationServiceListEntitlementGrantsProcedure = "/elephant.distribution.v1.ConfigurationService/ListEntitlementGrants"
+	// ConfigurationServiceRegisterIngestSourceProcedure is the fully-qualified name of the
+	// ConfigurationService's RegisterIngestSource RPC.
+	ConfigurationServiceRegisterIngestSourceProcedure = "/elephant.distribution.v1.ConfigurationService/RegisterIngestSource"
+	// ConfigurationServiceUpdateIngestSourceProcedure is the fully-qualified name of the
+	// ConfigurationService's UpdateIngestSource RPC.
+	ConfigurationServiceUpdateIngestSourceProcedure = "/elephant.distribution.v1.ConfigurationService/UpdateIngestSource"
+	// ConfigurationServiceListIngestSourcesProcedure is the fully-qualified name of the
+	// ConfigurationService's ListIngestSources RPC.
+	ConfigurationServiceListIngestSourcesProcedure = "/elephant.distribution.v1.ConfigurationService/ListIngestSources"
+	// ConfigurationServiceAddIngestSourceWriterProcedure is the fully-qualified name of the
+	// ConfigurationService's AddIngestSourceWriter RPC.
+	ConfigurationServiceAddIngestSourceWriterProcedure = "/elephant.distribution.v1.ConfigurationService/AddIngestSourceWriter"
+	// ConfigurationServiceRemoveIngestSourceWriterProcedure is the fully-qualified name of the
+	// ConfigurationService's RemoveIngestSourceWriter RPC.
+	ConfigurationServiceRemoveIngestSourceWriterProcedure = "/elephant.distribution.v1.ConfigurationService/RemoveIngestSourceWriter"
 	// ConfigurationServiceSetSyncStateProcedure is the fully-qualified name of the
 	// ConfigurationService's SetSyncState RPC.
 	ConfigurationServiceSetSyncStateProcedure = "/elephant.distribution.v1.ConfigurationService/SetSyncState"
 	// ConfigurationServiceGetSyncStatusProcedure is the fully-qualified name of the
 	// ConfigurationService's GetSyncStatus RPC.
 	ConfigurationServiceGetSyncStatusProcedure = "/elephant.distribution.v1.ConfigurationService/GetSyncStatus"
+	// ConfigurationServiceListSyncSourcesProcedure is the fully-qualified name of the
+	// ConfigurationService's ListSyncSources RPC.
+	ConfigurationServiceListSyncSourcesProcedure = "/elephant.distribution.v1.ConfigurationService/ListSyncSources"
 	// ConfigurationServiceEraseDocumentProcedure is the fully-qualified name of the
 	// ConfigurationService's EraseDocument RPC.
 	ConfigurationServiceEraseDocumentProcedure = "/elephant.distribution.v1.ConfigurationService/EraseDocument"
@@ -236,15 +254,78 @@ type ConfigurationServiceClient interface {
 	// ListEntitlementGrants lists the grants, optionally narrowed to one
 	// organisation or one entitlement.
 	ListEntitlementGrants(context.Context, *connect.Request[v1.ListEntitlementGrantsRequest]) (*connect.Response[v1.ListEntitlementGrantsResponse], error)
-	// SetSyncState sets the desired state of the distribution sync worker.
-	// A cold-started service (no configuration, no sync position) starts
-	// out paused so that the repository eventlog isn't consumed - and
-	// discarded - before a configuration generation has been activated.
+	// RegisterIngestSource registers a source that producers can write
+	// content as through IngestService. The name is what the eventlog
+	// carries as DocumentEvent.source for everything written as the source,
+	// part of the signed payload and permanent, so it names the pipeline
+	// rather than the client that writes it: writers are bound separately,
+	// with AddIngestSourceWriter, and can be replaced without changing the
+	// source.
+	//
+	// Sources are a table in the service rather than a configuration
+	// generation entry or a per-source scope: like an entitlement grant, a
+	// source is about who may do what, takes effect when it is written and
+	// outlives any one generation, and distribution can list who may write
+	// it.
+	//
+	// A source name is a claim on a series of eventlog ordinals, and two
+	// writers in one series would break the order the eventlog is drained
+	// in. Registration therefore refuses a name a sync source uses, or that
+	// any import job has used, with FailedPrecondition, the error meta
+	// reason=source_name_taken and "taken_by" set to "sync" or "import".
+	// FinalizeImportUpload refuses a registered ingest source's name the
+	// same way. Registering a source that is already registered returns it
+	// unchanged.
+	RegisterIngestSource(context.Context, *connect.Request[v1.RegisterIngestSourceRequest]) (*connect.Response[v1.RegisterIngestSourceResponse], error)
+	// UpdateIngestSource changes a registered source: today, whether it is
+	// suspended. A suspended source's writes are refused with
+	// FailedPrecondition and reason=source_suspended from the next call on,
+	// and its producers back off until it is resumed. Suspension is the
+	// operator's brake on a push source, as SetSyncState is on a sync
+	// source; nothing is lost while it is applied, because the producer
+	// keeps retrying. NotFound for a source that is not registered.
+	UpdateIngestSource(context.Context, *connect.Request[v1.UpdateIngestSourceRequest]) (*connect.Response[v1.UpdateIngestSourceResponse], error)
+	// ListIngestSources lists the registered ingest sources with their
+	// writers, in name order.
+	ListIngestSources(context.Context, *connect.Request[v1.ListIngestSourcesRequest]) (*connect.Response[v1.ListIngestSourcesResponse], error)
+	// AddIngestSourceWriter lets a client write as a source. The writer is
+	// the client's application subject, "core://application/<client id>",
+	// as the service normalises a client credentials token's subject;
+	// anything else - a user subject in particular, which a person logging
+	// in through the same client gets - is refused with InvalidArgument and
+	// reason=not_an_application. A client can write several sources and a
+	// source can have several writers. Adding a writer that is already
+	// bound returns it unchanged. NotFound for a source that is not
+	// registered.
+	//
+	// The client still needs the "dist_ingest" scope from the identity
+	// provider: the scope says it is an ingest producer, the writer says
+	// which source it produces.
+	AddIngestSourceWriter(context.Context, *connect.Request[v1.AddIngestSourceWriterRequest]) (*connect.Response[v1.AddIngestSourceWriterResponse], error)
+	// RemoveIngestSourceWriter unbinds a client from a source. It takes
+	// effect on the client's next call, not when its token expires: the
+	// binding is checked on every write. Removing a writer that is not bound
+	// is not an error.
+	RemoveIngestSourceWriter(context.Context, *connect.Request[v1.RemoveIngestSourceWriterRequest]) (*connect.Response[v1.RemoveIngestSourceWriterResponse], error)
+	// SetSyncState sets the desired state of a sync source's worker. A
+	// cold-started source (no configuration, no sync position) starts out
+	// paused so that its repository eventlog isn't consumed - and discarded
+	// - before a configuration generation has been activated. The rule
+	// holds per source.
+	//
+	// The source is named in the request; an empty source means the
+	// primary, so a caller written before there was more than one source
+	// keeps controlling the one there was. A source the process
+	// configuration does not declare is NotFound.
 	SetSyncState(context.Context, *connect.Request[v1.SetSyncStateRequest]) (*connect.Response[v1.SetSyncStateResponse], error)
-	// GetSyncStatus returns the desired and current state of the
-	// distribution sync worker together with its position in the
-	// repository eventlog.
+	// GetSyncStatus returns the desired and current state of a sync source's
+	// worker together with its position in that source's repository
+	// eventlog. An empty source means the primary, as for SetSyncState.
 	GetSyncStatus(context.Context, *connect.Request[v1.GetSyncStatusRequest]) (*connect.Response[v1.GetSyncStatusResponse], error)
+	// ListSyncSources lists the repositories the deployment follows, as the
+	// process configuration declares them, each with the state
+	// GetSyncStatus reports for it. The primary comes first.
+	ListSyncSources(context.Context, *connect.Request[v1.ListSyncSourcesRequest]) (*connect.Response[v1.ListSyncSourcesResponse], error)
 	// EraseDocument erases a document's content from every store we control:
 	// the hot version rows, the archived objects, the search index copies,
 	// the extracted delivery fields and the cached fragments. It never
@@ -482,6 +563,36 @@ func NewConfigurationServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithSchema(configurationServiceMethods.ByName("ListEntitlementGrants")),
 			connect.WithClientOptions(opts...),
 		),
+		registerIngestSource: connect.NewClient[v1.RegisterIngestSourceRequest, v1.RegisterIngestSourceResponse](
+			httpClient,
+			baseURL+ConfigurationServiceRegisterIngestSourceProcedure,
+			connect.WithSchema(configurationServiceMethods.ByName("RegisterIngestSource")),
+			connect.WithClientOptions(opts...),
+		),
+		updateIngestSource: connect.NewClient[v1.UpdateIngestSourceRequest, v1.UpdateIngestSourceResponse](
+			httpClient,
+			baseURL+ConfigurationServiceUpdateIngestSourceProcedure,
+			connect.WithSchema(configurationServiceMethods.ByName("UpdateIngestSource")),
+			connect.WithClientOptions(opts...),
+		),
+		listIngestSources: connect.NewClient[v1.ListIngestSourcesRequest, v1.ListIngestSourcesResponse](
+			httpClient,
+			baseURL+ConfigurationServiceListIngestSourcesProcedure,
+			connect.WithSchema(configurationServiceMethods.ByName("ListIngestSources")),
+			connect.WithClientOptions(opts...),
+		),
+		addIngestSourceWriter: connect.NewClient[v1.AddIngestSourceWriterRequest, v1.AddIngestSourceWriterResponse](
+			httpClient,
+			baseURL+ConfigurationServiceAddIngestSourceWriterProcedure,
+			connect.WithSchema(configurationServiceMethods.ByName("AddIngestSourceWriter")),
+			connect.WithClientOptions(opts...),
+		),
+		removeIngestSourceWriter: connect.NewClient[v1.RemoveIngestSourceWriterRequest, v1.RemoveIngestSourceWriterResponse](
+			httpClient,
+			baseURL+ConfigurationServiceRemoveIngestSourceWriterProcedure,
+			connect.WithSchema(configurationServiceMethods.ByName("RemoveIngestSourceWriter")),
+			connect.WithClientOptions(opts...),
+		),
 		setSyncState: connect.NewClient[v1.SetSyncStateRequest, v1.SetSyncStateResponse](
 			httpClient,
 			baseURL+ConfigurationServiceSetSyncStateProcedure,
@@ -492,6 +603,12 @@ func NewConfigurationServiceClient(httpClient connect.HTTPClient, baseURL string
 			httpClient,
 			baseURL+ConfigurationServiceGetSyncStatusProcedure,
 			connect.WithSchema(configurationServiceMethods.ByName("GetSyncStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		listSyncSources: connect.NewClient[v1.ListSyncSourcesRequest, v1.ListSyncSourcesResponse](
+			httpClient,
+			baseURL+ConfigurationServiceListSyncSourcesProcedure,
+			connect.WithSchema(configurationServiceMethods.ByName("ListSyncSources")),
 			connect.WithClientOptions(opts...),
 		),
 		eraseDocument: connect.NewClient[v1.EraseDocumentRequest, v1.EraseDocumentResponse](
@@ -555,8 +672,14 @@ type configurationServiceClient struct {
 	grantEntitlement          *connect.Client[v1.GrantEntitlementRequest, v1.GrantEntitlementResponse]
 	revokeEntitlement         *connect.Client[v1.RevokeEntitlementRequest, v1.RevokeEntitlementResponse]
 	listEntitlementGrants     *connect.Client[v1.ListEntitlementGrantsRequest, v1.ListEntitlementGrantsResponse]
+	registerIngestSource      *connect.Client[v1.RegisterIngestSourceRequest, v1.RegisterIngestSourceResponse]
+	updateIngestSource        *connect.Client[v1.UpdateIngestSourceRequest, v1.UpdateIngestSourceResponse]
+	listIngestSources         *connect.Client[v1.ListIngestSourcesRequest, v1.ListIngestSourcesResponse]
+	addIngestSourceWriter     *connect.Client[v1.AddIngestSourceWriterRequest, v1.AddIngestSourceWriterResponse]
+	removeIngestSourceWriter  *connect.Client[v1.RemoveIngestSourceWriterRequest, v1.RemoveIngestSourceWriterResponse]
 	setSyncState              *connect.Client[v1.SetSyncStateRequest, v1.SetSyncStateResponse]
 	getSyncStatus             *connect.Client[v1.GetSyncStatusRequest, v1.GetSyncStatusResponse]
+	listSyncSources           *connect.Client[v1.ListSyncSourcesRequest, v1.ListSyncSourcesResponse]
 	eraseDocument             *connect.Client[v1.EraseDocumentRequest, v1.EraseDocumentResponse]
 	getErasureStatus          *connect.Client[v1.GetErasureStatusRequest, v1.GetErasureStatusResponse]
 	rematerializePartition    *connect.Client[v1.RematerializePartitionRequest, v1.RematerializePartitionResponse]
@@ -639,6 +762,32 @@ func (c *configurationServiceClient) ListEntitlementGrants(ctx context.Context, 
 	return c.listEntitlementGrants.CallUnary(ctx, req)
 }
 
+// RegisterIngestSource calls elephant.distribution.v1.ConfigurationService.RegisterIngestSource.
+func (c *configurationServiceClient) RegisterIngestSource(ctx context.Context, req *connect.Request[v1.RegisterIngestSourceRequest]) (*connect.Response[v1.RegisterIngestSourceResponse], error) {
+	return c.registerIngestSource.CallUnary(ctx, req)
+}
+
+// UpdateIngestSource calls elephant.distribution.v1.ConfigurationService.UpdateIngestSource.
+func (c *configurationServiceClient) UpdateIngestSource(ctx context.Context, req *connect.Request[v1.UpdateIngestSourceRequest]) (*connect.Response[v1.UpdateIngestSourceResponse], error) {
+	return c.updateIngestSource.CallUnary(ctx, req)
+}
+
+// ListIngestSources calls elephant.distribution.v1.ConfigurationService.ListIngestSources.
+func (c *configurationServiceClient) ListIngestSources(ctx context.Context, req *connect.Request[v1.ListIngestSourcesRequest]) (*connect.Response[v1.ListIngestSourcesResponse], error) {
+	return c.listIngestSources.CallUnary(ctx, req)
+}
+
+// AddIngestSourceWriter calls elephant.distribution.v1.ConfigurationService.AddIngestSourceWriter.
+func (c *configurationServiceClient) AddIngestSourceWriter(ctx context.Context, req *connect.Request[v1.AddIngestSourceWriterRequest]) (*connect.Response[v1.AddIngestSourceWriterResponse], error) {
+	return c.addIngestSourceWriter.CallUnary(ctx, req)
+}
+
+// RemoveIngestSourceWriter calls
+// elephant.distribution.v1.ConfigurationService.RemoveIngestSourceWriter.
+func (c *configurationServiceClient) RemoveIngestSourceWriter(ctx context.Context, req *connect.Request[v1.RemoveIngestSourceWriterRequest]) (*connect.Response[v1.RemoveIngestSourceWriterResponse], error) {
+	return c.removeIngestSourceWriter.CallUnary(ctx, req)
+}
+
 // SetSyncState calls elephant.distribution.v1.ConfigurationService.SetSyncState.
 func (c *configurationServiceClient) SetSyncState(ctx context.Context, req *connect.Request[v1.SetSyncStateRequest]) (*connect.Response[v1.SetSyncStateResponse], error) {
 	return c.setSyncState.CallUnary(ctx, req)
@@ -647,6 +796,11 @@ func (c *configurationServiceClient) SetSyncState(ctx context.Context, req *conn
 // GetSyncStatus calls elephant.distribution.v1.ConfigurationService.GetSyncStatus.
 func (c *configurationServiceClient) GetSyncStatus(ctx context.Context, req *connect.Request[v1.GetSyncStatusRequest]) (*connect.Response[v1.GetSyncStatusResponse], error) {
 	return c.getSyncStatus.CallUnary(ctx, req)
+}
+
+// ListSyncSources calls elephant.distribution.v1.ConfigurationService.ListSyncSources.
+func (c *configurationServiceClient) ListSyncSources(ctx context.Context, req *connect.Request[v1.ListSyncSourcesRequest]) (*connect.Response[v1.ListSyncSourcesResponse], error) {
+	return c.listSyncSources.CallUnary(ctx, req)
 }
 
 // EraseDocument calls elephant.distribution.v1.ConfigurationService.EraseDocument.
@@ -772,15 +926,78 @@ type ConfigurationServiceHandler interface {
 	// ListEntitlementGrants lists the grants, optionally narrowed to one
 	// organisation or one entitlement.
 	ListEntitlementGrants(context.Context, *connect.Request[v1.ListEntitlementGrantsRequest]) (*connect.Response[v1.ListEntitlementGrantsResponse], error)
-	// SetSyncState sets the desired state of the distribution sync worker.
-	// A cold-started service (no configuration, no sync position) starts
-	// out paused so that the repository eventlog isn't consumed - and
-	// discarded - before a configuration generation has been activated.
+	// RegisterIngestSource registers a source that producers can write
+	// content as through IngestService. The name is what the eventlog
+	// carries as DocumentEvent.source for everything written as the source,
+	// part of the signed payload and permanent, so it names the pipeline
+	// rather than the client that writes it: writers are bound separately,
+	// with AddIngestSourceWriter, and can be replaced without changing the
+	// source.
+	//
+	// Sources are a table in the service rather than a configuration
+	// generation entry or a per-source scope: like an entitlement grant, a
+	// source is about who may do what, takes effect when it is written and
+	// outlives any one generation, and distribution can list who may write
+	// it.
+	//
+	// A source name is a claim on a series of eventlog ordinals, and two
+	// writers in one series would break the order the eventlog is drained
+	// in. Registration therefore refuses a name a sync source uses, or that
+	// any import job has used, with FailedPrecondition, the error meta
+	// reason=source_name_taken and "taken_by" set to "sync" or "import".
+	// FinalizeImportUpload refuses a registered ingest source's name the
+	// same way. Registering a source that is already registered returns it
+	// unchanged.
+	RegisterIngestSource(context.Context, *connect.Request[v1.RegisterIngestSourceRequest]) (*connect.Response[v1.RegisterIngestSourceResponse], error)
+	// UpdateIngestSource changes a registered source: today, whether it is
+	// suspended. A suspended source's writes are refused with
+	// FailedPrecondition and reason=source_suspended from the next call on,
+	// and its producers back off until it is resumed. Suspension is the
+	// operator's brake on a push source, as SetSyncState is on a sync
+	// source; nothing is lost while it is applied, because the producer
+	// keeps retrying. NotFound for a source that is not registered.
+	UpdateIngestSource(context.Context, *connect.Request[v1.UpdateIngestSourceRequest]) (*connect.Response[v1.UpdateIngestSourceResponse], error)
+	// ListIngestSources lists the registered ingest sources with their
+	// writers, in name order.
+	ListIngestSources(context.Context, *connect.Request[v1.ListIngestSourcesRequest]) (*connect.Response[v1.ListIngestSourcesResponse], error)
+	// AddIngestSourceWriter lets a client write as a source. The writer is
+	// the client's application subject, "core://application/<client id>",
+	// as the service normalises a client credentials token's subject;
+	// anything else - a user subject in particular, which a person logging
+	// in through the same client gets - is refused with InvalidArgument and
+	// reason=not_an_application. A client can write several sources and a
+	// source can have several writers. Adding a writer that is already
+	// bound returns it unchanged. NotFound for a source that is not
+	// registered.
+	//
+	// The client still needs the "dist_ingest" scope from the identity
+	// provider: the scope says it is an ingest producer, the writer says
+	// which source it produces.
+	AddIngestSourceWriter(context.Context, *connect.Request[v1.AddIngestSourceWriterRequest]) (*connect.Response[v1.AddIngestSourceWriterResponse], error)
+	// RemoveIngestSourceWriter unbinds a client from a source. It takes
+	// effect on the client's next call, not when its token expires: the
+	// binding is checked on every write. Removing a writer that is not bound
+	// is not an error.
+	RemoveIngestSourceWriter(context.Context, *connect.Request[v1.RemoveIngestSourceWriterRequest]) (*connect.Response[v1.RemoveIngestSourceWriterResponse], error)
+	// SetSyncState sets the desired state of a sync source's worker. A
+	// cold-started source (no configuration, no sync position) starts out
+	// paused so that its repository eventlog isn't consumed - and discarded
+	// - before a configuration generation has been activated. The rule
+	// holds per source.
+	//
+	// The source is named in the request; an empty source means the
+	// primary, so a caller written before there was more than one source
+	// keeps controlling the one there was. A source the process
+	// configuration does not declare is NotFound.
 	SetSyncState(context.Context, *connect.Request[v1.SetSyncStateRequest]) (*connect.Response[v1.SetSyncStateResponse], error)
-	// GetSyncStatus returns the desired and current state of the
-	// distribution sync worker together with its position in the
-	// repository eventlog.
+	// GetSyncStatus returns the desired and current state of a sync source's
+	// worker together with its position in that source's repository
+	// eventlog. An empty source means the primary, as for SetSyncState.
 	GetSyncStatus(context.Context, *connect.Request[v1.GetSyncStatusRequest]) (*connect.Response[v1.GetSyncStatusResponse], error)
+	// ListSyncSources lists the repositories the deployment follows, as the
+	// process configuration declares them, each with the state
+	// GetSyncStatus reports for it. The primary comes first.
+	ListSyncSources(context.Context, *connect.Request[v1.ListSyncSourcesRequest]) (*connect.Response[v1.ListSyncSourcesResponse], error)
 	// EraseDocument erases a document's content from every store we control:
 	// the hot version rows, the archived objects, the search index copies,
 	// the extracted delivery fields and the cached fragments. It never
@@ -1013,6 +1230,36 @@ func NewConfigurationServiceHandler(svc ConfigurationServiceHandler, opts ...con
 		connect.WithSchema(configurationServiceMethods.ByName("ListEntitlementGrants")),
 		connect.WithHandlerOptions(opts...),
 	)
+	configurationServiceRegisterIngestSourceHandler := connect.NewUnaryHandler(
+		ConfigurationServiceRegisterIngestSourceProcedure,
+		svc.RegisterIngestSource,
+		connect.WithSchema(configurationServiceMethods.ByName("RegisterIngestSource")),
+		connect.WithHandlerOptions(opts...),
+	)
+	configurationServiceUpdateIngestSourceHandler := connect.NewUnaryHandler(
+		ConfigurationServiceUpdateIngestSourceProcedure,
+		svc.UpdateIngestSource,
+		connect.WithSchema(configurationServiceMethods.ByName("UpdateIngestSource")),
+		connect.WithHandlerOptions(opts...),
+	)
+	configurationServiceListIngestSourcesHandler := connect.NewUnaryHandler(
+		ConfigurationServiceListIngestSourcesProcedure,
+		svc.ListIngestSources,
+		connect.WithSchema(configurationServiceMethods.ByName("ListIngestSources")),
+		connect.WithHandlerOptions(opts...),
+	)
+	configurationServiceAddIngestSourceWriterHandler := connect.NewUnaryHandler(
+		ConfigurationServiceAddIngestSourceWriterProcedure,
+		svc.AddIngestSourceWriter,
+		connect.WithSchema(configurationServiceMethods.ByName("AddIngestSourceWriter")),
+		connect.WithHandlerOptions(opts...),
+	)
+	configurationServiceRemoveIngestSourceWriterHandler := connect.NewUnaryHandler(
+		ConfigurationServiceRemoveIngestSourceWriterProcedure,
+		svc.RemoveIngestSourceWriter,
+		connect.WithSchema(configurationServiceMethods.ByName("RemoveIngestSourceWriter")),
+		connect.WithHandlerOptions(opts...),
+	)
 	configurationServiceSetSyncStateHandler := connect.NewUnaryHandler(
 		ConfigurationServiceSetSyncStateProcedure,
 		svc.SetSyncState,
@@ -1023,6 +1270,12 @@ func NewConfigurationServiceHandler(svc ConfigurationServiceHandler, opts ...con
 		ConfigurationServiceGetSyncStatusProcedure,
 		svc.GetSyncStatus,
 		connect.WithSchema(configurationServiceMethods.ByName("GetSyncStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	configurationServiceListSyncSourcesHandler := connect.NewUnaryHandler(
+		ConfigurationServiceListSyncSourcesProcedure,
+		svc.ListSyncSources,
+		connect.WithSchema(configurationServiceMethods.ByName("ListSyncSources")),
 		connect.WithHandlerOptions(opts...),
 	)
 	configurationServiceEraseDocumentHandler := connect.NewUnaryHandler(
@@ -1097,10 +1350,22 @@ func NewConfigurationServiceHandler(svc ConfigurationServiceHandler, opts ...con
 			configurationServiceRevokeEntitlementHandler.ServeHTTP(w, r)
 		case ConfigurationServiceListEntitlementGrantsProcedure:
 			configurationServiceListEntitlementGrantsHandler.ServeHTTP(w, r)
+		case ConfigurationServiceRegisterIngestSourceProcedure:
+			configurationServiceRegisterIngestSourceHandler.ServeHTTP(w, r)
+		case ConfigurationServiceUpdateIngestSourceProcedure:
+			configurationServiceUpdateIngestSourceHandler.ServeHTTP(w, r)
+		case ConfigurationServiceListIngestSourcesProcedure:
+			configurationServiceListIngestSourcesHandler.ServeHTTP(w, r)
+		case ConfigurationServiceAddIngestSourceWriterProcedure:
+			configurationServiceAddIngestSourceWriterHandler.ServeHTTP(w, r)
+		case ConfigurationServiceRemoveIngestSourceWriterProcedure:
+			configurationServiceRemoveIngestSourceWriterHandler.ServeHTTP(w, r)
 		case ConfigurationServiceSetSyncStateProcedure:
 			configurationServiceSetSyncStateHandler.ServeHTTP(w, r)
 		case ConfigurationServiceGetSyncStatusProcedure:
 			configurationServiceGetSyncStatusHandler.ServeHTTP(w, r)
+		case ConfigurationServiceListSyncSourcesProcedure:
+			configurationServiceListSyncSourcesHandler.ServeHTTP(w, r)
 		case ConfigurationServiceEraseDocumentProcedure:
 			configurationServiceEraseDocumentHandler.ServeHTTP(w, r)
 		case ConfigurationServiceGetErasureStatusProcedure:
@@ -1180,12 +1445,36 @@ func (UnimplementedConfigurationServiceHandler) ListEntitlementGrants(context.Co
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("elephant.distribution.v1.ConfigurationService.ListEntitlementGrants is not implemented"))
 }
 
+func (UnimplementedConfigurationServiceHandler) RegisterIngestSource(context.Context, *connect.Request[v1.RegisterIngestSourceRequest]) (*connect.Response[v1.RegisterIngestSourceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("elephant.distribution.v1.ConfigurationService.RegisterIngestSource is not implemented"))
+}
+
+func (UnimplementedConfigurationServiceHandler) UpdateIngestSource(context.Context, *connect.Request[v1.UpdateIngestSourceRequest]) (*connect.Response[v1.UpdateIngestSourceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("elephant.distribution.v1.ConfigurationService.UpdateIngestSource is not implemented"))
+}
+
+func (UnimplementedConfigurationServiceHandler) ListIngestSources(context.Context, *connect.Request[v1.ListIngestSourcesRequest]) (*connect.Response[v1.ListIngestSourcesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("elephant.distribution.v1.ConfigurationService.ListIngestSources is not implemented"))
+}
+
+func (UnimplementedConfigurationServiceHandler) AddIngestSourceWriter(context.Context, *connect.Request[v1.AddIngestSourceWriterRequest]) (*connect.Response[v1.AddIngestSourceWriterResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("elephant.distribution.v1.ConfigurationService.AddIngestSourceWriter is not implemented"))
+}
+
+func (UnimplementedConfigurationServiceHandler) RemoveIngestSourceWriter(context.Context, *connect.Request[v1.RemoveIngestSourceWriterRequest]) (*connect.Response[v1.RemoveIngestSourceWriterResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("elephant.distribution.v1.ConfigurationService.RemoveIngestSourceWriter is not implemented"))
+}
+
 func (UnimplementedConfigurationServiceHandler) SetSyncState(context.Context, *connect.Request[v1.SetSyncStateRequest]) (*connect.Response[v1.SetSyncStateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("elephant.distribution.v1.ConfigurationService.SetSyncState is not implemented"))
 }
 
 func (UnimplementedConfigurationServiceHandler) GetSyncStatus(context.Context, *connect.Request[v1.GetSyncStatusRequest]) (*connect.Response[v1.GetSyncStatusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("elephant.distribution.v1.ConfigurationService.GetSyncStatus is not implemented"))
+}
+
+func (UnimplementedConfigurationServiceHandler) ListSyncSources(context.Context, *connect.Request[v1.ListSyncSourcesRequest]) (*connect.Response[v1.ListSyncSourcesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("elephant.distribution.v1.ConfigurationService.ListSyncSources is not implemented"))
 }
 
 func (UnimplementedConfigurationServiceHandler) EraseDocument(context.Context, *connect.Request[v1.EraseDocumentRequest]) (*connect.Response[v1.EraseDocumentResponse], error) {

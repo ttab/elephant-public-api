@@ -1,0 +1,243 @@
+syntax = "proto3";
+
+package elephant.distribution.v1;
+
+import "newsdoc/newsdoc.proto";
+
+option go_package = "github.com/ttab/elephant-public-api/elephant/distribution/v1;distributionv1";
+
+// IngestService is how a producer that is not a repository publishes
+// through distribution: content written here is delivered through the
+// eventlog, search, subscriptions and push exactly as content synced from
+// the repository is. A producer pushes each publication and distribution
+// answers synchronously; the producer keeps its own position in whatever
+// it follows, and retries until a write has been accepted.
+//
+// A producer writes as an ingest source, which an operator registers with
+// ConfigurationService.RegisterIngestSource. The source's name is what
+// the eventlog carries as DocumentEvent.source, part of the signed
+// payload, so a consumer can tell where a version came from.
+//
+// AUTHORIZATION. Every RPC requires the "dist_ingest" scope, and
+// "dist_admin" does not stand in for it: an operator token writing
+// content as a source is the mistake the scope exists to prevent. The
+// scope says the caller is an ingest producer; which source it may write
+// is distribution's to decide. The caller's subject has to be bound to
+// the source it names by a writer
+// (ConfigurationService.AddIngestSourceWriter), and only an application
+// subject, "core://application/<client id>", can be: a client
+// credentials token qualifies, a person logged in through the same client
+// does not. The binding is checked on every call, in the transaction that
+// writes, so removing a writer or suspending a source takes effect on the
+// next call. A caller that is not a writer of the named source, or names
+// a source that is not registered, is refused with PermissionDenied and
+// the error meta reason=not_a_writer.
+//
+// Every request names its source. There is no default, even for a client
+// bound to exactly one source, so a client given a second binding cannot
+// start writing to the wrong one unnoticed.
+//
+// OWNERSHIP. A document belongs to the source that first wrote it. A
+// write to a UUID owned by another ingest source, or to any UUID
+// distribution already holds from the repository or an import, is refused
+// with PermissionDenied and reason=refused_owner: an ingest producer can
+// never publish over editorial content. A producer that wants documents
+// of its own mints its own UUIDs.
+//
+// CHAIN POSITIONS. A distribution version is a position in the
+// document's chain, not a revision count, and the caller states the
+// position it is writing. Each generation of a document starts at
+// position 1, and every publish and every unpublish takes the next
+// position. Distribution checks the stated position against the
+// document's chain head under a row lock:
+//
+//   - position == head + 1: written.
+//   - position == head, with the same document hash for a publish or as
+//     an unpublish for an unpublish: an idempotent retry. Nothing is
+//     written, and the response has retried set.
+//   - anything else: FailedPrecondition with reason=position_conflict and
+//     the current head in the error meta as "head" (and the generation's
+//     nonce as "nonce", when the document has an open generation), so the
+//     producer can resynchronize. GetChainHead answers the same question
+//     without a write.
+//
+// A position is at least 1 and below 10000000000, because push object
+// keys zero-pad chain positions to ten digits.
+//
+// Distribution mints a generation's nonce on the first write to a UUID
+// and on the first write after a Delete. It is fixed for the life of the
+// generation and returned by every call, and it is what push object keys,
+// a consumer's (doc_uuid, nonce) grouping and an erasure are keyed on.
+//
+// OTHER REFUSALS shared by the write RPCs:
+//
+//   - A suspended source's writes are refused with FailedPrecondition and
+//     reason=source_suspended. Back off and retry; suspension is the
+//     operator's brake (ConfigurationService.UpdateIngestSource).
+//   - Each process limits the write rate per source, as a guard against a
+//     runaway producer rather than a quota. A refused call is
+//     ResourceExhausted with reason=rate_limited and "retry_after_ms" in
+//     the error meta, the milliseconds to wait before trying again. The
+//     limit is per process, so the deployment-wide rate is the per-process
+//     limit times the replicas serving the API.
+//   - A malformed request - an empty source, a UUID that does not parse,
+//     a position out of range - is InvalidArgument.
+//
+// PUBLICATION TIME. An ingested version's published_at is the time
+// distribution accepted the write. A live source publishes now; there is
+// no way to back-date content through this API. Back-dated history is
+// what the bulk import is for.
+service IngestService {
+  // Publish writes a version of a document at the stated position.
+  //
+  // The document is a newsdoc document of the same shape and type the
+  // repository would hold. Its type has to be configured in the active
+  // configuration generation, or the call is refused with
+  // FailedPrecondition, reason=unconfigured_type and the type as
+  // "document_type" in the error meta; nothing is lost, and the producer
+  // retries once the configuration is in place. A document whose JSON
+  // encoding is larger than the deployment's limit is refused with
+  // InvalidArgument, reason=too_large, and "limit" and "size" in bytes in
+  // the error meta.
+  //
+  // The document's language is lowercased first, as the repository does
+  // on every write, so ingested and synced content carry the same
+  // spelling. It then goes through the type's transform and the revisor
+  // prune against the active schemas exactly as a synced document does,
+  // and the version, its delivery fields and its eventlog entry are
+  // written in one transaction. The response reports what the prune
+  // removed: content the active schemas do not declare is dropped
+  // silently on every other path, and this is the one writer that can be
+  // told so as it writes.
+  //
+  // A UUID with no open generation starts one, with a fresh nonce, at
+  // position 1.
+  rpc Publish(PublishRequest) returns (PublishResponse);
+  // Unpublish withdraws a document. The unpublish takes the next position
+  // in the chain like a publish does, and the eventlog carries it as an
+  // "unpublished" event at the negated position, exactly as a synced
+  // unpublish. A later Publish at the next position supersedes it.
+  //
+  // A document with no open generation has nothing to withdraw: the call
+  // is refused with reason=position_conflict and a head of 0.
+  rpc Unpublish(UnpublishRequest) returns (UnpublishResponse);
+  // Delete ends the document's current generation and erases its content,
+  // exactly as deleting a document in the repository does: the eventlog
+  // carries a "deleted" event at the negated head, the generation's
+  // nonce is never announced again, and the content is erased from every
+  // store distribution controls, with a deletion marker sent to every
+  // destination that was pushed a copy. See
+  // ConfigurationService.EraseDocument for what an erasure covers and
+  // GetErasureStatus for following it to completion.
+  //
+  // A delete does not take a position of its own. The stated position has
+  // to equal the current head, which makes the delete conditional on the
+  // producer's view of the document being current; any other position is
+  // refused with reason=position_conflict. Repeating a delete whose
+  // generation is already closed, at the head it closed at, is an
+  // idempotent retry.
+  //
+  // The next Publish to the UUID starts a new generation, with a new
+  // nonce, at position 1.
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
+  // GetChainHead returns the open generation of a document: its nonce and
+  // the highest position written. A producer that has lost its own state
+  // resumes from here rather than by guessing.
+  //
+  // It is checked as the writes are: the caller has to be a writer of the
+  // named source (reason=not_a_writer), and a document owned by another
+  // source is refused with reason=refused_owner. A UUID with no open
+  // generation is not an error: the response carries an empty nonce and a
+  // head of 0, and the next Publish starts at position 1.
+  rpc GetChainHead(GetChainHeadRequest) returns (GetChainHeadResponse);
+}
+
+message PublishRequest {
+  // Source is the ingest source to write as. Required.
+  string source = 1;
+  // Position is the chain position this version takes: the current head
+  // plus one, or the head itself to retry a write whose response was
+  // lost. Required.
+  int64 position = 2;
+  // Document to publish. Its UUID names the document, and its type has to
+  // be configured in the active generation. Required.
+  newsdoc.Document document = 3;
+}
+
+message PublishResponse {
+  // Version is the distribution version the document was stored at,
+  // equal to the position.
+  int64 version = 1;
+  // Nonce is the generation nonce of the document.
+  string nonce = 2;
+  // Hash is the hex-encoded sha256 of the canonical stored document body,
+  // after the transform and the prune: the hash the eventlog entry
+  // carries.
+  string hash = 3;
+  // PrunedPaths are the paths of the content the revisor prune removed
+  // because the active schemas do not declare it. Empty when nothing was
+  // removed. On a retry, what the prune removed when the version was
+  // written.
+  repeated string pruned_paths = 4;
+  // Retried is true when the same document was already stored at this
+  // position, and nothing was written.
+  bool retried = 5;
+}
+
+message UnpublishRequest {
+  // Source is the ingest source to write as. Required.
+  string source = 1;
+  // UUID of the document to unpublish. Required.
+  string uuid = 2;
+  // Position is the chain position the unpublish takes: the current head
+  // plus one, or the head itself to retry. Required.
+  int64 position = 3;
+}
+
+message UnpublishResponse {
+  // Version is the negated position, as the eventlog carries it.
+  int64 version = 1;
+  // Nonce is the generation nonce of the document.
+  string nonce = 2;
+  // Retried is true when the unpublish was already recorded at this
+  // position, and nothing was written.
+  bool retried = 3;
+}
+
+message DeleteRequest {
+  // Source is the ingest source to write as. Required.
+  string source = 1;
+  // UUID of the document to delete. Required.
+  string uuid = 2;
+  // Position is the current head of the document's open generation.
+  // Required.
+  int64 position = 3;
+}
+
+message DeleteResponse {
+  // Version is the negated head the generation closed at, as the
+  // eventlog's "deleted" event carries it.
+  int64 version = 1;
+  // Nonce is the generation nonce that was closed. It is never used for
+  // the document again.
+  string nonce = 2;
+  // Retried is true when the generation was already closed at this
+  // position, and nothing was written.
+  bool retried = 3;
+}
+
+message GetChainHeadRequest {
+  // Source is the ingest source the caller writes as. Required.
+  string source = 1;
+  // UUID of the document. Required.
+  string uuid = 2;
+}
+
+message GetChainHeadResponse {
+  // Nonce is the nonce of the document's open generation. Empty when it
+  // has none.
+  string nonce = 1;
+  // Head is the highest position written in the open generation, a
+  // publish or an unpublish. 0 when the document has no open generation.
+  int64 head = 2;
+}
