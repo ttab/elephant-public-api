@@ -1520,8 +1520,8 @@ type ContentServiceClient interface {
 	// The page therefore covers every event ID in its range, as it does for
 	// a caller entitled to everything: continue from the last item, and a
 	// run of gated events cannot stall a consumer. And the hash chain
-	// verifies across a placeholder, since the entry after it names the
-	// signature the placeholder carries - see DocumentEvent.parent.
+	// verifies across a placeholder, since the entry after it names the ref
+	// of the signature the placeholder carries - see DocumentEvent.parent.
 	GetNewDocuments(context.Context, *connect.Request[v1.GetNewDocumentsRequest]) (*connect.Response[v1.GetNewDocumentsResponse], error)
 	// GetSigningKeys returns the public keys the transparency log's
 	// signatures are made with, so that a consumer reading the log with
@@ -1837,8 +1837,8 @@ type ContentServiceHandler interface {
 	// The page therefore covers every event ID in its range, as it does for
 	// a caller entitled to everything: continue from the last item, and a
 	// run of gated events cannot stall a consumer. And the hash chain
-	// verifies across a placeholder, since the entry after it names the
-	// signature the placeholder carries - see DocumentEvent.parent.
+	// verifies across a placeholder, since the entry after it names the ref
+	// of the signature the placeholder carries - see DocumentEvent.parent.
 	GetNewDocuments(context.Context, *connect.Request[v1.GetNewDocumentsRequest]) (*connect.Response[v1.GetNewDocumentsResponse], error)
 	// GetSigningKeys returns the public keys the transparency log's
 	// signatures are made with, so that a consumer reading the log with
