@@ -70,7 +70,8 @@ type GetNewDocumentsRequest struct {
 	// through it unbroken, but not the rest of the payload; see
 	// DocumentItem.withheld.
 	// Off by default: the three fields are a few hundred bytes an event
-	// that a consumer which doesn't verify would carry for nothing.
+	// with a classical signature, and about 6.5 KB with a hybrid one, that a
+	// consumer which doesn't verify would carry for nothing.
 	Verification bool `protobuf:"varint,8,opt,name=verification,proto3" json:"verification,omitempty"`
 	// IncludeHTML delivers the document rendered to HTML beside it, in
 	// rendered_html. It follows the document: an item whose document was
@@ -2718,9 +2719,13 @@ type GetArchivedDocumentResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// ContentURL is a presigned GET URL for the canonical document JSON.
 	ContentUrl string `protobuf:"bytes,1,opt,name=content_url,json=contentUrl,proto3" json:"content_url,omitempty"`
-	// Hash is the hex-encoded sha256 of the canonical document body.
+	// Hash is the hex-encoded digest the signature carries: the sha256 of
+	// the canonical document body (64 hex characters) for a classical
+	// signature, its sha384 (96 hex characters) for a hybrid one.
 	Hash string `protobuf:"bytes,2,opt,name=hash,proto3" json:"hash,omitempty"`
-	// Signature covers the document body, for end-to-end verification.
+	// Signature covers the document body, for end-to-end verification. A
+	// classical or a hybrid signature string, as described on
+	// DocumentEvent.signature.
 	Signature     string `protobuf:"bytes,3,opt,name=signature,proto3" json:"signature,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2919,13 +2924,15 @@ type DocumentItem struct {
 	// but following the log and verifying the chain.
 	//
 	// What a verifier can check of a placeholder is its linkage and its
-	// signature, not its payload. Parent must be the signature of the entry
-	// before it, and the entry after it must name its signature as parent,
-	// exactly as for any other entry. The signature carries the sha256 of
-	// the signed payload and the ECDSA signature over that digest, so it
-	// verifies against the key it names on its own; what cannot be done
-	// without the withheld fields is recomputing the digest from the
-	// payload. The full payload of every entry is in the archived eventlog
+	// signature, not its payload. Parent must be the ref of the signature of
+	// the entry before it, and the entry after it must name the ref of its
+	// signature as parent, exactly as for any other entry (see
+	// DocumentEvent.parent). The signature carries the digest of the signed
+	// payload and a signature over it - over the digest itself for a
+	// classical signature, over the ref, which contains the digest, for a
+	// hybrid one - so it verifies against the key it names on its own; what
+	// cannot be done without the withheld fields is recomputing the digest
+	// from the payload. The full payload of every entry is in the archived eventlog
 	// chunks, which ArchiveService serves under "dist_archive_read".
 	//
 	// An entry that is listed with neither a document nor deferred is not a
@@ -3149,9 +3156,12 @@ func (x *ExtractedValue) GetRole() string {
 // The signed payload is exactly these nine fields, under these names:
 // id, source, uuid (doc_uuid here), version, type, created_at,
 // published_at, doc_hash and parent. Verifying an entry is: build that
-// object, serialize it as RFC 8785 (JCS) canonical JSON, sha256 it, and
-// check the digest and the ECDSA signature against the key the signature
-// names, fetched from the unauthenticated JWKS at GET /signing-keys.
+// object, serialize it as RFC 8785 (JCS) canonical JSON, hash it with the
+// hash the signature implies (sha256 for a classical signature, sha384 for
+// a hybrid one), and check the digest and the signature against the key the
+// signature names, fetched from the unauthenticated JWKS at
+// GET /signing-keys or through ContentService.GetSigningKeys. The two kinds
+// of signature are described on signature below.
 // Nothing else on this message is signed - event_type and nonce say what
 // kind of event this is and which generation of the document it belongs
 // to, and first_published is a property of the document rather than of the
@@ -3246,15 +3256,45 @@ type DocumentEvent struct {
 	// Verifying the log itself needs neither - the signature covers this
 	// field as a string, whatever content it names. Requires verification.
 	DocHash string `protobuf:"bytes,10,opt,name=doc_hash,json=docHash,proto3" json:"doc_hash,omitempty"`
-	// Signature is the compact signature over the canonical payload,
-	// "v2.{key id}.{base64url sha256}.{base64url ECDSA signature}". The
-	// digest it carries must equal the one recomputed from the payload.
-	// Requires verification.
+	// Signature is the compact signature over the canonical payload, in one
+	// of two forms. The digest it carries must equal the one recomputed from
+	// the payload. Requires verification.
+	//
+	// Classical, four segments separated by ".":
+	// "v2.{key id}.{base64url sha256}.{base64url ECDSA signature}", an ECDSA
+	// P-384 signature (ASN.1 DER) over the 32-byte sha256 digest itself, made
+	// with an EC P-384 key.
+	//
+	// Hybrid, five segments:
+	// "v2.ML-DSA-87-ES384.{key id}.{base64url sha384}.{base64url signature}",
+	// about 6.4 KB. The signature is a composite ML-DSA-87 + ECDSA P-384
+	// signature (draft-ietf-lamps-pq-composite-sigs, the JOSE algorithm
+	// "ML-DSA-87-ES384") over the ASCII bytes of the first four segments, the
+	// ref, with the application context "elephant-sigchain", made with an
+	// AKP key whose algorithm is "ML-DSA-87-ES384". Both halves have to
+	// verify. Since the ref is what is signed, the version, the suite and the
+	// key ID are covered as well as the digest.
+	//
+	// Tell the two apart by the number of segments and by the second
+	// segment: a key ID is lowercase base-36 and never a suite name. A
+	// signature string with five segments and an unknown second segment is
+	// an error, not something to skip. The key a hybrid signature names must
+	// be an AKP key with the suite as its algorithm, and the key a classical
+	// one names an EC key; anything else is a verification failure.
+	//
+	// github.com/ttab/hybridsig/sigchain is a reference implementation in Go
+	// of both forms, the ref and the keys.
 	Signature string `protobuf:"bytes,11,opt,name=signature,proto3" json:"signature,omitempty"`
-	// Parent is the signature of event id-1, chaining the log, and is
-	// empty for event 1. A consumer checks it wherever it holds event id-1:
-	// between neighbouring entries of a page, and from the last entry of
-	// one page to the first entry of the next.
+	// Parent is the ref of the signature of event id-1, chaining the log,
+	// and is empty for event 1. The ref of a classical signature is the
+	// whole signature string, and the ref of a hybrid one is its first four
+	// segments, "v2.ML-DSA-87-ES384.{key id}.{base64url sha384}", without the
+	// signature value - the digest is the link, and repeating 6 KB of
+	// signature in every entry would add nothing to it. So the rule is
+	// parent == ref(signature of event id-1), which for a log of classical
+	// entries is the plain equality it has always been. A consumer checks it
+	// wherever it holds event id-1: between neighbouring entries of a page,
+	// and from the last entry of one page to the first entry of the next.
 	//
 	// That holds for every caller, whatever it is entitled to: an event
 	// the caller may not see is a withheld placeholder that still carries
@@ -3496,19 +3536,27 @@ func (x *GetSigningKeysResponse) GetKeys() []*SigningKey {
 
 // SigningKey is the public half of one transparency-log signing key: the
 // JWK the JWKS endpoint publishes, with its fields broken out.
+//
+// There are two kinds. An EC key ("kty" "EC") signs classical signatures
+// and has curve, x and y set. An AKP key ("kty" "AKP", RFC 9964) is a
+// composite ML-DSA-87 + ECDSA P-384 key that signs hybrid signatures, and
+// has algorithm and public_key set and curve, x and y empty. See
+// DocumentEvent.signature for the two signature forms.
 type SigningKey struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// KeyID is what the second segment of a signature names.
+	// KeyID is what a signature names: the second segment of a classical
+	// signature, the third of a hybrid one.
 	KeyId string `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
-	// KeyType is the JWK "kty", always "EC".
+	// KeyType is the JWK "kty": "EC" or "AKP".
 	KeyType string `protobuf:"bytes,2,opt,name=key_type,json=keyType,proto3" json:"key_type,omitempty"`
-	// Curve is the JWK "crv", always "P-384".
+	// Curve is the JWK "crv", "P-384" for an EC key and empty for an AKP
+	// key.
 	Curve string `protobuf:"bytes,3,opt,name=curve,proto3" json:"curve,omitempty"`
 	// X is the base64url-encoded (unpadded) big-endian x coordinate of the
 	// public point, 48 bytes decoded. As in a JWK, so a client can hand
-	// {kty, crv, x, y} straight to a JWK importer.
+	// {kty, crv, x, y} straight to a JWK importer. Empty for an AKP key.
 	X string `protobuf:"bytes,4,opt,name=x,proto3" json:"x,omitempty"`
-	// Y is the y coordinate, same encoding.
+	// Y is the y coordinate, same encoding. Empty for an AKP key.
 	Y string `protobuf:"bytes,5,opt,name=y,proto3" json:"y,omitempty"`
 	// IssuedAt is when the key was created, in the canonical fixed-width
 	// RFC 3339 form the events use ("2006-01-02T15:04:05.000000Z", UTC).
@@ -3518,8 +3566,18 @@ type SigningKey struct {
 	// outside its key's window verifies arithmetically but should not have
 	// existed - and they are why a key is published before it is used: a
 	// verifier needs it in hand before the first entry it signs arrives.
-	NotBefore     string `protobuf:"bytes,7,opt,name=not_before,json=notBefore,proto3" json:"not_before,omitempty"`
-	NotAfter      string `protobuf:"bytes,8,opt,name=not_after,json=notAfter,proto3" json:"not_after,omitempty"`
+	NotBefore string `protobuf:"bytes,7,opt,name=not_before,json=notBefore,proto3" json:"not_before,omitempty"`
+	NotAfter  string `protobuf:"bytes,8,opt,name=not_after,json=notAfter,proto3" json:"not_after,omitempty"`
+	// Algorithm is the JWK "alg" of an AKP key, "ML-DSA-87-ES384", and
+	// empty for an EC key. It must equal the suite segment of a hybrid
+	// signature made with the key.
+	Algorithm string `protobuf:"bytes,9,opt,name=algorithm,proto3" json:"algorithm,omitempty"`
+	// PublicKey is the JWK "pub" of an AKP key: the base64url-encoded
+	// (unpadded) composite public key, the 2592-byte ML-DSA-87 public key
+	// followed by the 97-byte uncompressed P-384 point (0x04 || X || Y),
+	// 2689 bytes decoded. So {kty, alg, pub} is the AKP JWK. Empty for an
+	// EC key.
+	PublicKey     string `protobuf:"bytes,10,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3606,6 +3664,20 @@ func (x *SigningKey) GetNotBefore() string {
 func (x *SigningKey) GetNotAfter() string {
 	if x != nil {
 		return x.NotAfter
+	}
+	return ""
+}
+
+func (x *SigningKey) GetAlgorithm() string {
+	if x != nil {
+		return x.Algorithm
+	}
+	return ""
+}
+
+func (x *SigningKey) GetPublicKey() string {
+	if x != nil {
+		return x.PublicKey
 	}
 	return ""
 }
@@ -10003,7 +10075,7 @@ const file_elephant_distribution_v1_service_proto_rawDesc = "" +
 	"\x05nonce\x18\r \x01(\tR\x05nonce\"\x17\n" +
 	"\x15GetSigningKeysRequest\"R\n" +
 	"\x16GetSigningKeysResponse\x128\n" +
-	"\x04keys\x18\x01 \x03(\v2$.elephant.distribution.v1.SigningKeyR\x04keys\"\xc9\x01\n" +
+	"\x04keys\x18\x01 \x03(\v2$.elephant.distribution.v1.SigningKeyR\x04keys\"\x86\x02\n" +
 	"\n" +
 	"SigningKey\x12\x15\n" +
 	"\x06key_id\x18\x01 \x01(\tR\x05keyId\x12\x19\n" +
@@ -10014,7 +10086,11 @@ const file_elephant_distribution_v1_service_proto_rawDesc = "" +
 	"\tissued_at\x18\x06 \x01(\tR\bissuedAt\x12\x1d\n" +
 	"\n" +
 	"not_before\x18\a \x01(\tR\tnotBefore\x12\x1b\n" +
-	"\tnot_after\x18\b \x01(\tR\bnotAfter\"J\n" +
+	"\tnot_after\x18\b \x01(\tR\bnotAfter\x12\x1c\n" +
+	"\talgorithm\x18\t \x01(\tR\talgorithm\x12\x1d\n" +
+	"\n" +
+	"public_key\x18\n" +
+	" \x01(\tR\tpublicKey\"J\n" +
 	"\x06Schema\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12\x12\n" +

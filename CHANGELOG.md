@@ -4,6 +4,33 @@ The log starts at v0.0.11, the earliest release listed here; releases before
 that are not reconstructed. The entries are derived from the release tags, and
 the linked pull requests hold the detail.
 
+## [v0.5.2] - Unreleased
+
+**Behaviour change (distribution signatures):** distribution's transparency
+log will move to hybrid signatures, a composite of ML-DSA-87 and ECDSA P-384,
+after a heads-up period of weeks. A hybrid `DocumentEvent.signature` has five
+segments, `v2.ML-DSA-87-ES384.{kid}.{sha384}.{sig}`, and is about 6.4 KB;
+`DocumentEvent.parent` holds the *ref* of the previous entry's signature, its
+first four segments, which for today's four-segment signatures is the whole
+string. A verifier that checks the segment count rejects the new form, so
+consumers have to learn it before the first hybrid key comes into use. The
+comments on `DocumentEvent.signature` and `.parent` describe both forms, and
+`github.com/ttab/hybridsig/sigchain` is a reference implementation.
+
+Changes:
+
+- Distribution's `SigningKey` gains `algorithm` and `public_key`, the JWK
+  `alg` and `pub` of an AKP (composite) key, with `curve`, `x` and `y` empty
+  for such a key. `key_type` is `EC` or `AKP`.
+- Distribution's `GetArchivedDocumentResponse.hash` is the digest the
+  signature carries: sha256 for a classical signature, sha384 (96 hex
+  characters) for a hybrid one.
+- Hub's comments on `public_key`, `signature`, `signing_identity` and
+  `fingerprint` describe the ML-DSA-65-Ed25519 composite publishing key beside
+  Ed25519: a 1984-byte key, a 3373-byte signature with the application
+  context `elephant-hub`, and an `ML-DSA-65-Ed25519:` fingerprint. No field
+  changes.
+
 ## [v0.5.1] - 2026-12-04
 
 Changes:

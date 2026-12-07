@@ -1348,13 +1348,20 @@ type GetArtifactVersionResponse struct {
 	// Signature over the exact manifest bytes returned in the manifest field,
 	// as stored at publish time. Verify it against those bytes as they are,
 	// without re-serialising, reformatting or otherwise normalising the
-	// manifest.
+	// manifest. A 64-byte Ed25519 signature for an Ed25519 key, and for an
+	// ML-DSA-65-Ed25519 key the 3373-byte composite signature
+	// (draft-ietf-lamps-pq-composite-sigs) with the application context
+	// "elephant-hub", both halves of which have to verify.
 	Signature []byte `protobuf:"bytes,5,opt,name=signature,proto3" json:"signature,omitempty"`
-	// Raw 32-byte Ed25519 public key of the publishing key identified by
-	// VersionInfo.signing_identity. A valid signature only shows which key
-	// signed the manifest, not that the key is still trusted, so a consumer
-	// should also check the key status through GetPublishingKey to honour
-	// deactivation and revocation.
+	// Raw public key of the publishing key identified by
+	// VersionInfo.signing_identity, of one of two kinds: an Ed25519 key, 32 bytes, or an
+	// ML-DSA-65-Ed25519 composite key, 1984 bytes (the 1952-byte ML-DSA-65
+	// public key followed by the 32-byte Ed25519 one). The length tells them
+	// apart; any other length is refused.
+	//
+	// A valid signature only shows which key signed the manifest, not that
+	// the key is still trusted, so a consumer should also check the key
+	// status through GetPublishingKey to honour deactivation and revocation.
 	PublicKey     []byte `protobuf:"bytes,6,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1840,9 +1847,13 @@ type PublishVersionRequest struct {
 	// Raw manifest bytes.
 	Manifest      []byte        `protobuf:"bytes,4,opt,name=manifest,proto3" json:"manifest,omitempty"`
 	SignatureType SignatureType `protobuf:"varint,5,opt,name=signature_type,json=signatureType,proto3,enum=elephant.hub.v1.SignatureType" json:"signature_type,omitempty"`
-	// Ed25519 signature bytes.
+	// Signature bytes over the manifest: 64-byte Ed25519, or the 3373-byte
+	// ML-DSA-65-Ed25519 composite signature with the application context
+	// "elephant-hub", following the type of the publishing key.
 	Signature []byte `protobuf:"bytes,6,opt,name=signature,proto3" json:"signature,omitempty"`
-	// Publishing key fingerprint.
+	// Publishing key fingerprint: "SHA256:..." for an Ed25519 key,
+	// "ML-DSA-65-Ed25519:..." for a composite one (see
+	// GetPublishingKeyRequest.fingerprint).
 	SigningIdentity string          `protobuf:"bytes,7,opt,name=signing_identity,json=signingIdentity,proto3" json:"signing_identity,omitempty"`
 	Assets          []*PublishAsset `protobuf:"bytes,8,rep,name=assets,proto3" json:"assets,omitempty"`
 	// The contract document of a plugin version that ships a contract (an
@@ -1852,10 +1863,10 @@ type PublishVersionRequest struct {
 	// Public whatever the plugin's visibility. Empty when the version has no
 	// contract.
 	ContractDocument []byte `protobuf:"bytes,9,opt,name=contract_document,json=contractDocument,proto3" json:"contract_document,omitempty"`
-	// Ed25519 signature over the exact contract_document bytes, made with the
-	// same publishing key as the manifest signature, so that the contract
-	// verifies with the publisher's key alone. Required with a contract
-	// document.
+	// Signature over the exact contract_document bytes, made with the same
+	// publishing key as the manifest signature and in the same form, so
+	// that the contract verifies with the publisher's key alone. Required
+	// with a contract document.
 	ContractSignature []byte `protobuf:"bytes,10,opt,name=contract_signature,json=contractSignature,proto3" json:"contract_signature,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
@@ -2013,7 +2024,8 @@ type BulkPublishItem struct {
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// Raw manifest bytes.
 	Manifest []byte `protobuf:"bytes,3,opt,name=manifest,proto3" json:"manifest,omitempty"`
-	// Ed25519 signature bytes for this manifest.
+	// Signature bytes for this manifest, in the form
+	// PublishVersionRequest.signature describes.
 	Signature []byte          `protobuf:"bytes,4,opt,name=signature,proto3" json:"signature,omitempty"`
 	Assets    []*PublishAsset `protobuf:"bytes,5,rep,name=assets,proto3" json:"assets,omitempty"`
 	// The item's contract document and its signature, as in
@@ -2108,7 +2120,8 @@ type BulkPublishVersionRequest struct {
 	// Version string applied to all items.
 	Version       string        `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
 	SignatureType SignatureType `protobuf:"varint,2,opt,name=signature_type,json=signatureType,proto3,enum=elephant.hub.v1.SignatureType" json:"signature_type,omitempty"`
-	// Publishing key fingerprint (shared across all items).
+	// Publishing key fingerprint (shared across all items), in the form
+	// PublishVersionRequest.signing_identity describes.
 	SigningIdentity string             `protobuf:"bytes,3,opt,name=signing_identity,json=signingIdentity,proto3" json:"signing_identity,omitempty"`
 	Items           []*BulkPublishItem `protobuf:"bytes,4,rep,name=items,proto3" json:"items,omitempty"`
 	unknownFields   protoimpl.UnknownFields
@@ -2317,7 +2330,10 @@ func (*RevokeVersionResponse) Descriptor() ([]byte, []int) {
 
 type RegisterPublishingKeyRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Ed25519 public key bytes.
+	// Raw public key bytes, of one of two kinds: an Ed25519 key, 32 bytes, or an
+	// ML-DSA-65-Ed25519 composite key, 1984 bytes (the 1952-byte ML-DSA-65
+	// public key followed by the 32-byte Ed25519 one). The length tells them
+	// apart; any other length is refused.
 	PublicKey     []byte `protobuf:"bytes,1,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2407,7 +2423,7 @@ func (x *RegisterPublishingKeyResponse) GetId() int64 {
 type RegisterOrgPublishingKeyRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	OrganisationId int64                  `protobuf:"varint,1,opt,name=organisation_id,json=organisationId,proto3" json:"organisation_id,omitempty"`
-	// Ed25519 public key bytes.
+	// Raw public key bytes, as in RegisterPublishingKeyRequest.
 	PublicKey     []byte `protobuf:"bytes,2,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2583,8 +2599,16 @@ func (x *ListPublishingKeysResponse) GetPublishingKeys() []*PublishingKeyInfo {
 
 type GetPublishingKeyRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Publishing key fingerprint in SSH SHA256 form, as carried by
-	// VersionInfo.signing_identity (e.g. "SHA256:5rMv...").
+	// Publishing key fingerprint, as carried by VersionInfo.signing_identity.
+	// An Ed25519 key has its SSH SHA256 fingerprint (e.g. "SHA256:5rMv...").
+	// An ML-DSA-65-Ed25519 composite key has "ML-DSA-65-Ed25519:" followed by
+	// its RFC 7638 / RFC 9964 AKP JWK thumbprint: base64url (unpadded)
+	// SHA-256 of {"alg":"ML-DSA-65-Ed25519","kty":"AKP","pub":"<base64url
+	// public key>"}, with no whitespace (e.g.
+	// "ML-DSA-65-Ed25519:zBMTFNnYmzQsClkVzL5MxScibR8FuYYhDyeAt18cexo"). The
+	// prefix says which kind of key, and so which verification, applies. A
+	// verifier recomputes the fingerprint from the key bytes rather than
+	// trusting it.
 	Fingerprint   string `protobuf:"bytes,1,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2629,9 +2653,10 @@ func (x *GetPublishingKeyRequest) GetFingerprint() string {
 
 type GetPublishingKeyResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Publishing key fingerprint in SSH SHA256 form.
+	// Publishing key fingerprint, in the form GetPublishingKeyRequest
+	// describes.
 	Fingerprint string `protobuf:"bytes,1,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
-	// Raw 32-byte Ed25519 public key.
+	// Raw public key: 32-byte Ed25519, or 1984-byte ML-DSA-65-Ed25519.
 	PublicKey []byte `protobuf:"bytes,2,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
 	// Current status of the key. Only a key that is
 	// PUBLISHING_KEY_STATUS_ACTIVE may publish, and a signature made by a
@@ -4499,9 +4524,11 @@ type ArtifactManifest struct {
 	// they are, without re-serialising or otherwise normalising the
 	// manifest.
 	Signature []byte `protobuf:"bytes,5,opt,name=signature,proto3" json:"signature,omitempty"`
-	// Publishing key fingerprint in SSH SHA256 form.
+	// Publishing key fingerprint, in the form GetPublishingKeyRequest
+	// describes.
 	SigningIdentity string `protobuf:"bytes,6,opt,name=signing_identity,json=signingIdentity,proto3" json:"signing_identity,omitempty"`
-	// Raw 32-byte Ed25519 public key of the signing publishing key.
+	// Raw public key of the signing publishing key: 32-byte Ed25519, or
+	// 1984-byte ML-DSA-65-Ed25519.
 	PublicKey []byte `protobuf:"bytes,7,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
 	// Current status of the signing key. A manifest signed by a deactivated
 	// key is not to be picked up, and one signed by a revoked key is a
@@ -4919,7 +4946,8 @@ type AccessChange struct {
 	Name string       `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
 	// The revoked version, for ACCESS_CHANGE_TYPE_VERSION_REVOKED.
 	Version string `protobuf:"bytes,6,opt,name=version,proto3" json:"version,omitempty"`
-	// The key's fingerprint in SSH SHA256 form, for a publishing key change.
+	// The key's fingerprint, in the form GetPublishingKeyRequest describes,
+	// for a publishing key change.
 	Fingerprint   string `protobuf:"bytes,7,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
