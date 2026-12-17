@@ -69,7 +69,9 @@ service SearchService {
   // three) types that contribute the most, largest first. Name fewer
   // types or narrow the query with date_from and date_to. There is no
   // limit on the number of types as such.
-  rpc Query(QueryRequest) returns (QueryResponse);
+  rpc Query(QueryRequest) returns (QueryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // GetMappings returns the searchable fields of a document type and the
   // type of each field, as the union across the language indexes. Use it
   // to find out what can be queried, and how, before building a query.
@@ -81,7 +83,9 @@ service SearchService {
   // A document type an entitlement the caller's organisation does not
   // hold gates as a whole is refused as Query refuses it: PermissionDenied
   // with reason=not_entitled.
-  rpc GetMappings(GetMappingsRequest) returns (GetMappingsResponse);
+  rpc GetMappings(GetMappingsRequest) returns (GetMappingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 message QueryRequest {

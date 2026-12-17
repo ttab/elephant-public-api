@@ -3451,17 +3451,17 @@ const file_elephant_distribution_v1_subscriptions_proto_rawDesc = "" +
 	"\x1bTEXT_MATCH_MODE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18TEXT_MATCH_MODE_CONTAINS\x10\x01\x12\x1a\n" +
 	"\x16TEXT_MATCH_MODE_PHRASE\x10\x02\x12\x1a\n" +
-	"\x16TEXT_MATCH_MODE_PREFIX\x10\x032\xfc\b\n" +
+	"\x16TEXT_MATCH_MODE_PREFIX\x10\x032\x8d\t\n" +
 	"\x14SubscriptionsService\x12\x7f\n" +
 	"\x12CreateSubscription\x123.elephant.distribution.v1.CreateSubscriptionRequest\x1a4.elephant.distribution.v1.CreateSubscriptionResponse\x12\x7f\n" +
 	"\x12UpdateSubscription\x123.elephant.distribution.v1.UpdateSubscriptionRequest\x1a4.elephant.distribution.v1.UpdateSubscriptionResponse\x12\x7f\n" +
 	"\x12DeleteSubscription\x123.elephant.distribution.v1.DeleteSubscriptionRequest\x1a4.elephant.distribution.v1.DeleteSubscriptionResponse\x12v\n" +
-	"\x0fGetSubscription\x120.elephant.distribution.v1.GetSubscriptionRequest\x1a1.elephant.distribution.v1.GetSubscriptionResponse\x12|\n" +
-	"\x11ListSubscriptions\x122.elephant.distribution.v1.ListSubscriptionsRequest\x1a3.elephant.distribution.v1.ListSubscriptionsResponse\x12|\n" +
-	"\x11GetDeliveryFields\x122.elephant.distribution.v1.GetDeliveryFieldsRequest\x1a3.elephant.distribution.v1.GetDeliveryFieldsResponse\x12|\n" +
+	"\x0fGetSubscription\x120.elephant.distribution.v1.GetSubscriptionRequest\x1a1.elephant.distribution.v1.GetSubscriptionResponse\x12\x81\x01\n" +
+	"\x11ListSubscriptions\x122.elephant.distribution.v1.ListSubscriptionsRequest\x1a3.elephant.distribution.v1.ListSubscriptionsResponse\"\x03\x90\x02\x01\x12\x81\x01\n" +
+	"\x11GetDeliveryFields\x122.elephant.distribution.v1.GetDeliveryFieldsRequest\x1a3.elephant.distribution.v1.GetDeliveryFieldsResponse\"\x03\x90\x02\x01\x12|\n" +
 	"\x11TouchSubscription\x122.elephant.distribution.v1.TouchSubscriptionRequest\x1a3.elephant.distribution.v1.TouchSubscriptionResponse\x12j\n" +
-	"\vPollMatches\x12,.elephant.distribution.v1.PollMatchesRequest\x1a-.elephant.distribution.v1.PollMatchesResponse\x12\x82\x01\n" +
-	"\x13PreviewSubscription\x124.elephant.distribution.v1.PreviewSubscriptionRequest\x1a5.elephant.distribution.v1.PreviewSubscriptionResponseBMZKgithub.com/ttab/elephant-public-api/elephant/distribution/v1;distributionv1b\x06proto3"
+	"\vPollMatches\x12,.elephant.distribution.v1.PollMatchesRequest\x1a-.elephant.distribution.v1.PollMatchesResponse\x12\x87\x01\n" +
+	"\x13PreviewSubscription\x124.elephant.distribution.v1.PreviewSubscriptionRequest\x1a5.elephant.distribution.v1.PreviewSubscriptionResponse\"\x03\x90\x02\x01BMZKgithub.com/ttab/elephant-public-api/elephant/distribution/v1;distributionv1b\x06proto3"
 
 var (
 	file_elephant_distribution_v1_subscriptions_proto_rawDescOnce sync.Once

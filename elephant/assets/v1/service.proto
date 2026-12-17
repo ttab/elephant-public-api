@@ -22,7 +22,9 @@ service KeysService {
   // here — caching and refreshing in the background like the signing
   // keys — to learn which variants exist and to compute rendition size
   // hints from an asset's source dimensions.
-  rpc GetVariants(GetVariantsRequest) returns (GetVariantsResponse);
+  rpc GetVariants(GetVariantsRequest) returns (GetVariantsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
   // SignURL mints a signed asset URL server-side from the request
   // parameters, as a debugging aid — the service picks the appropriate key
@@ -174,7 +176,9 @@ service ManagementService {
   rpc WarmIntermediate(WarmIntermediateRequest) returns (WarmIntermediateResponse);
   // ListMetadataFields returns the operator-configured metadata fields that
   // extend the built-in cropped-rendition whitelist (spec §7.5).
-  rpc ListMetadataFields(ListMetadataFieldsRequest) returns (ListMetadataFieldsResponse);
+  rpc ListMetadataFields(ListMetadataFieldsRequest) returns (ListMetadataFieldsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // AddMetadataField adds (or updates) one metadata field to preserve on
   // cropped renditions, taking effect without a redeploy. It only widens the
   // recognized-field set; the structural safety filters (no thumbnails, no
@@ -188,7 +192,9 @@ service ManagementService {
   // their alias, everything else with its raw id, each with a readable value.
   // A diagnostic for "why did field X disappear from a cropped image".
   // Requires asset_admin.
-  rpc InspectCropMetadata(InspectCropMetadataRequest) returns (InspectCropMetadataResponse);
+  rpc InspectCropMetadata(InspectCropMetadataRequest) returns (InspectCropMetadataResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // MetadataField is one recognized field kept on cropped renditions beyond the
@@ -406,7 +412,9 @@ service StorageService {
   // NotFound.
   //
   // Requires asset_store or asset_admin.
-  rpc GetAsset(GetAssetRequest) returns (GetAssetResponse);
+  rpc GetAsset(GetAssetRequest) returns (GetAssetResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
   // DeleteAsset soft-deletes an asset: every version stops being served at
   // once and its renditions are purged from the CDN, and the stored bytes
@@ -435,7 +443,9 @@ service StorageService {
   // refuse a file before uploading it rather than after.
   //
   // Requires asset_store.
-  rpc GetUploadTypes(GetUploadTypesRequest) returns (GetUploadTypesResponse);
+  rpc GetUploadTypes(GetUploadTypesRequest) returns (GetUploadTypesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 message CreateUploadRequest {

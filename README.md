@@ -194,6 +194,15 @@ than producing it.
 To change an API, edit its `.proto`, regenerate, and commit the proto together
 with the regenerated files.
 
+A method that only reads carries `option idempotency_level =
+NO_SIDE_EFFECTS;`, and clients rely on it to tell reads from writes, so the bar
+is that a call changes nothing a later call by anyone could observe: no stored
+data, lock, server-side cursor or keep-alive, job, message, state in an
+external system, or token, signed URL or signing secret handed out. When in
+doubt, leave a method unmarked. The option also lets the Connect handler of a
+unary method accept the call over HTTP GET; a Connect client only uses GET
+when it is built with `connect.WithHTTPGet()`.
+
 ## Releasing
 
 A release is a git tag and nothing else. Nothing is stamped with a version, so

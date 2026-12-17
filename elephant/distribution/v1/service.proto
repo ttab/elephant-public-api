@@ -24,20 +24,32 @@ service ConfigurationService {
   // GetActiveConfigGeneration returns the currently active generation,
   // including its schemas and type configurations. Supports long polling
   // for changes.
-  rpc GetActiveConfigGeneration(GetActiveConfigGenerationRequest) returns (GetActiveConfigGenerationResponse);
+  rpc GetActiveConfigGeneration(GetActiveConfigGenerationRequest) returns (GetActiveConfigGenerationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // ListConfigGenerations lists historical generations, most recent first.
-  rpc ListConfigGenerations(ListConfigGenerationsRequest) returns (ListConfigGenerationsResponse);
+  rpc ListConfigGenerations(ListConfigGenerationsRequest) returns (ListConfigGenerationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // GetSchema retrieves a stored schema spec by name and version.
-  rpc GetSchema(GetSchemaRequest) returns (GetSchemaResponse);
+  rpc GetSchema(GetSchemaRequest) returns (GetSchemaResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // GetAllActiveSchemas returns the schemas in the active generation.
   // Supports long polling so clients can watch for changes.
-  rpc GetAllActiveSchemas(GetAllActiveSchemasRequest) returns (GetAllActiveSchemasResponse);
+  rpc GetAllActiveSchemas(GetAllActiveSchemasRequest) returns (GetAllActiveSchemasResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // GetDocumentTypes lists the document types declared by schemas in the
   // active generation.
-  rpc GetDocumentTypes(GetDocumentTypesRequest) returns (GetDocumentTypesResponse);
+  rpc GetDocumentTypes(GetDocumentTypesRequest) returns (GetDocumentTypesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // GetTypeConfiguration returns the configuration for a type in the
   // active generation.
-  rpc GetTypeConfiguration(GetTypeConfigurationRequest) returns (GetTypeConfigurationResponse);
+  rpc GetTypeConfiguration(GetTypeConfigurationRequest) returns (GetTypeConfigurationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // SetRendererSecret stores the shared secret a remote HTML renderer
   // authenticates with. A renderer names its secret implicitly: the
   // renderer "factbox-special" uses the secret "factbox-special".
@@ -60,7 +72,9 @@ service ConfigurationService {
   // ListRendererSecrets lists the stored renderer secrets by name, with
   // the keyring entry each one is sealed under and when it was last
   // written. Never their values.
-  rpc ListRendererSecrets(ListRendererSecretsRequest) returns (ListRendererSecretsResponse);
+  rpc ListRendererSecrets(ListRendererSecretsRequest) returns (ListRendererSecretsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // GrantEntitlement grants an organisation an entitlement: from then on
   // the content the entitlement's gates hide is visible to callers whose
   // "org" claim names the organisation, and is delivered to the
@@ -89,7 +103,9 @@ service ConfigurationService {
   rpc RevokeEntitlement(RevokeEntitlementRequest) returns (RevokeEntitlementResponse);
   // ListEntitlementGrants lists the grants, optionally narrowed to one
   // organisation or one entitlement.
-  rpc ListEntitlementGrants(ListEntitlementGrantsRequest) returns (ListEntitlementGrantsResponse);
+  rpc ListEntitlementGrants(ListEntitlementGrantsRequest) returns (ListEntitlementGrantsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // RegisterIngestSource registers a source that producers can write
   // content as through IngestService. The name is what the eventlog
   // carries as DocumentEvent.source for everything written as the source,
@@ -157,7 +173,9 @@ service ConfigurationService {
   // GetSyncStatus returns the desired and current state of a sync source's
   // worker together with its position in that source's repository
   // eventlog. An empty source means the primary, as for SetSyncState.
-  rpc GetSyncStatus(GetSyncStatusRequest) returns (GetSyncStatusResponse);
+  rpc GetSyncStatus(GetSyncStatusRequest) returns (GetSyncStatusResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // ListSyncSources lists the repositories the deployment follows, as the
   // process configuration declares them, each with the state
   // GetSyncStatus reports for it. The primary comes first.
@@ -215,7 +233,9 @@ service ConfigurationService {
   // it is the only copy a destination ever received, that destination is
   // not on the list. The queue row survives, so the next pass re-sends and
   // records it; the exposure is one restart intersected with an erasure.
-  rpc GetErasureStatus(GetErasureStatusRequest) returns (GetErasureStatusResponse);
+  rpc GetErasureStatus(GetErasureStatusRequest) returns (GetErasureStatusResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // RematerializePartition orders an archived index partition to be
   // rebuilt from the archive: overlay corrections are folded in, deleted
   // and erased documents are left out, and the result is built with the
@@ -262,7 +282,9 @@ service ConfigurationService {
   // and the current head of that log. That is the catch-up view a rebuild
   // is followed through: a candidate is ready to be activated once its lag
   // has come down to a handful of events.
-  rpc ListIndexGenerations(ListIndexGenerationsRequest) returns (ListIndexGenerationsResponse);
+  rpc ListIndexGenerations(ListIndexGenerationsRequest) returns (ListIndexGenerationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // ActivateIndexGeneration makes a generation the one that search,
   // subscription previews and subscription matching read. The switch is
   // atomic and exactly one generation is active at a time.
@@ -341,7 +363,9 @@ service ContentService {
   // run of gated events cannot stall a consumer. And the hash chain
   // verifies across a placeholder, since the entry after it names the
   // signature the placeholder carries - see DocumentEvent.parent.
-  rpc GetNewDocuments(GetNewDocumentsRequest) returns (GetNewDocumentsResponse);
+  rpc GetNewDocuments(GetNewDocumentsRequest) returns (GetNewDocumentsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // GetSigningKeys returns the public keys the transparency log's
   // signatures are made with, so that a consumer reading the log with
   // GetNewDocumentsRequest.verification can verify it without leaving
@@ -356,7 +380,9 @@ service ContentService {
   // An independent copy is worth keeping either way: keys fetched from
   // the service that signed the log only prove it is internally
   // consistent.
-  rpc GetSigningKeys(GetSigningKeysRequest) returns (GetSigningKeysResponse);
+  rpc GetSigningKeys(GetSigningKeysRequest) returns (GetSigningKeysResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // GetDocument returns a single document, transparently falling back to
   // the archive if the requested version (or the whole document) has been
   // evicted from the hot data set. The document is returned in-band.
@@ -364,7 +390,9 @@ service ContentService {
   // A document the caller is not entitled to is NotFound, exactly as one
   // that does not exist. The check is made on the version actually served,
   // so the same document can be found at one version and not at another.
-  rpc GetDocument(GetDocumentRequest) returns (GetDocumentResponse);
+  rpc GetDocument(GetDocumentRequest) returns (GetDocumentResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // CreateImportUpload starts a bulk import upload: the client declares
   // the files that make up the import set and gets a presigned PUT URL
   // back for each of them. The files are uploaded directly to object
@@ -406,11 +434,15 @@ service ContentService {
   // the load has got to, and what went wrong if it failed.
   //
   // Requires dist_admin.
-  rpc GetImportStatus(GetImportStatusRequest) returns (GetImportStatusResponse);
+  rpc GetImportStatus(GetImportStatusRequest) returns (GetImportStatusResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // ListImports lists import jobs, most recent first.
   //
   // Requires dist_admin.
-  rpc ListImports(ListImportsRequest) returns (ListImportsResponse);
+  rpc ListImports(ListImportsRequest) returns (ListImportsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // CancelImport cancels an import. Cancellation is terminal: the job
   // stops being claimable by the loader, the imports queued behind it
   // proceed, and its hold on index maintenance is released. An
@@ -450,7 +482,9 @@ service ContentService {
   // Intended for backward-anchored types - articles, flashes, editorial
   // information - where the question is what was published when. See
   // ListPlannedVersions for the calendar view of forward-anchored types.
-  rpc ListPublishedVersions(ListPublishedVersionsRequest) returns (ListPublishedVersionsResponse);
+  rpc ListPublishedVersions(ListPublishedVersionsRequest) returns (ListPublishedVersionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // ListPlannedVersions lists what is planned for an interval, earliest
   // first: the current version of every document of the requested types
   // whose resolved anchor date falls in it.
@@ -466,7 +500,9 @@ service ContentService {
   //
   // Intended for forward-anchored types: planning items and calendar
   // entries.
-  rpc ListPlannedVersions(ListPlannedVersionsRequest) returns (ListPlannedVersionsResponse);
+  rpc ListPlannedVersions(ListPlannedVersionsRequest) returns (ListPlannedVersionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // GetDocumentVersions loads a batch of document versions. It is the
   // batch form of GetDocument, and it is how a client streams in the
   // documents a listing left deferred.
@@ -487,7 +523,9 @@ service ContentService {
   // in one response and the surplus comes back deferred again, so a
   // client that keeps requesting what it did not get makes progress
   // rather than looping.
-  rpc GetDocumentVersions(GetDocumentVersionsRequest) returns (GetDocumentVersionsResponse);
+  rpc GetDocumentVersions(GetDocumentVersionsRequest) returns (GetDocumentVersionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 message GetNewDocumentsRequest {

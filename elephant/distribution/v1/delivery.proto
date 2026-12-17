@@ -59,11 +59,15 @@ service DeliveryService {
   rpc UpdateDestination(UpdateDestinationRequest) returns (UpdateDestinationResponse);
   // GetDestination returns a destination as stored, with the status of
   // its credentials but never their values.
-  rpc GetDestination(GetDestinationRequest) returns (GetDestinationResponse);
+  rpc GetDestination(GetDestinationRequest) returns (GetDestinationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // ListDestinations lists the destinations the caller can see: the ones
   // owned by the organisation of the caller, and the ones owned by the
   // calling subject.
-  rpc ListDestinations(ListDestinationsRequest) returns (ListDestinationsResponse);
+  rpc ListDestinations(ListDestinationsRequest) returns (ListDestinationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // DeleteDestination marks a destination deleted and wipes its
   // credentials. It is not a row deletion: the inventory of what the
   // destination was given outlives it, because that is the record an
@@ -114,7 +118,9 @@ service DeliveryService {
   // window accepts a shortfall, and without a reader for it the
   // acknowledgement would be a one-way switch: accepted, and never
   // measured.
-  rpc GetCatchupStatus(GetCatchupStatusRequest) returns (GetCatchupStatusResponse);
+  rpc GetCatchupStatus(GetCatchupStatusRequest) returns (GetCatchupStatusResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // ResumeDestination restarts a destination whose queue grew past its
   // depth or age limit and stopped. The operator chooses what happens to
   // what accumulated: deliver it, or skip up to a position. A skip
@@ -172,7 +178,9 @@ service DeliveryService {
   // deliver something: suspensions, resumes, destination skips, cursor
   // skips and rewinds. It is the answer to "why is there a hole in this
   // customer's feed", which is otherwise only in an incident note.
-  rpc ListDeliveryOperations(ListDeliveryOperationsRequest) returns (ListDeliveryOperationsResponse);
+  rpc ListDeliveryOperations(ListDeliveryOperationsRequest) returns (ListDeliveryOperationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // S3Transport is an S3 or S3-compatible bucket.

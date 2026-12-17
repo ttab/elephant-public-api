@@ -10421,50 +10421,49 @@ const file_elephant_distribution_v1_service_proto_rawDesc = "" +
 	"\x1dDeleteIndexGenerationResponse\x12I\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\v2).elephant.distribution.v1.IndexGenerationR\n" +
-	"generation2\x86\x1e\n" +
+	"generation2\xbd\x1e\n" +
 	"\x14ConfigurationService\x12\x91\x01\n" +
 	"\x18RegisterConfigGeneration\x129.elephant.distribution.v1.RegisterConfigGenerationRequest\x1a:.elephant.distribution.v1.RegisterConfigGenerationResponse\x12\x91\x01\n" +
-	"\x18ActivateConfigGeneration\x129.elephant.distribution.v1.ActivateConfigGenerationRequest\x1a:.elephant.distribution.v1.ActivateConfigGenerationResponse\x12\x94\x01\n" +
-	"\x19GetActiveConfigGeneration\x12:.elephant.distribution.v1.GetActiveConfigGenerationRequest\x1a;.elephant.distribution.v1.GetActiveConfigGenerationResponse\x12\x88\x01\n" +
-	"\x15ListConfigGenerations\x126.elephant.distribution.v1.ListConfigGenerationsRequest\x1a7.elephant.distribution.v1.ListConfigGenerationsResponse\x12d\n" +
-	"\tGetSchema\x12*.elephant.distribution.v1.GetSchemaRequest\x1a+.elephant.distribution.v1.GetSchemaResponse\x12\x82\x01\n" +
-	"\x13GetAllActiveSchemas\x124.elephant.distribution.v1.GetAllActiveSchemasRequest\x1a5.elephant.distribution.v1.GetAllActiveSchemasResponse\x12y\n" +
-	"\x10GetDocumentTypes\x121.elephant.distribution.v1.GetDocumentTypesRequest\x1a2.elephant.distribution.v1.GetDocumentTypesResponse\x12\x85\x01\n" +
-	"\x14GetTypeConfiguration\x125.elephant.distribution.v1.GetTypeConfigurationRequest\x1a6.elephant.distribution.v1.GetTypeConfigurationResponse\x12|\n" +
+	"\x18ActivateConfigGeneration\x129.elephant.distribution.v1.ActivateConfigGenerationRequest\x1a:.elephant.distribution.v1.ActivateConfigGenerationResponse\x12\x99\x01\n" +
+	"\x19GetActiveConfigGeneration\x12:.elephant.distribution.v1.GetActiveConfigGenerationRequest\x1a;.elephant.distribution.v1.GetActiveConfigGenerationResponse\"\x03\x90\x02\x01\x12\x8d\x01\n" +
+	"\x15ListConfigGenerations\x126.elephant.distribution.v1.ListConfigGenerationsRequest\x1a7.elephant.distribution.v1.ListConfigGenerationsResponse\"\x03\x90\x02\x01\x12i\n" +
+	"\tGetSchema\x12*.elephant.distribution.v1.GetSchemaRequest\x1a+.elephant.distribution.v1.GetSchemaResponse\"\x03\x90\x02\x01\x12\x87\x01\n" +
+	"\x13GetAllActiveSchemas\x124.elephant.distribution.v1.GetAllActiveSchemasRequest\x1a5.elephant.distribution.v1.GetAllActiveSchemasResponse\"\x03\x90\x02\x01\x12~\n" +
+	"\x10GetDocumentTypes\x121.elephant.distribution.v1.GetDocumentTypesRequest\x1a2.elephant.distribution.v1.GetDocumentTypesResponse\"\x03\x90\x02\x01\x12\x8a\x01\n" +
+	"\x14GetTypeConfiguration\x125.elephant.distribution.v1.GetTypeConfigurationRequest\x1a6.elephant.distribution.v1.GetTypeConfigurationResponse\"\x03\x90\x02\x01\x12|\n" +
 	"\x11SetRendererSecret\x122.elephant.distribution.v1.SetRendererSecretRequest\x1a3.elephant.distribution.v1.SetRendererSecretResponse\x12\x85\x01\n" +
-	"\x14DeleteRendererSecret\x125.elephant.distribution.v1.DeleteRendererSecretRequest\x1a6.elephant.distribution.v1.DeleteRendererSecretResponse\x12\x82\x01\n" +
-	"\x13ListRendererSecrets\x124.elephant.distribution.v1.ListRendererSecretsRequest\x1a5.elephant.distribution.v1.ListRendererSecretsResponse\x12y\n" +
+	"\x14DeleteRendererSecret\x125.elephant.distribution.v1.DeleteRendererSecretRequest\x1a6.elephant.distribution.v1.DeleteRendererSecretResponse\x12\x87\x01\n" +
+	"\x13ListRendererSecrets\x124.elephant.distribution.v1.ListRendererSecretsRequest\x1a5.elephant.distribution.v1.ListRendererSecretsResponse\"\x03\x90\x02\x01\x12y\n" +
 	"\x10GrantEntitlement\x121.elephant.distribution.v1.GrantEntitlementRequest\x1a2.elephant.distribution.v1.GrantEntitlementResponse\x12|\n" +
-	"\x11RevokeEntitlement\x122.elephant.distribution.v1.RevokeEntitlementRequest\x1a3.elephant.distribution.v1.RevokeEntitlementResponse\x12\x88\x01\n" +
-	"\x15ListEntitlementGrants\x126.elephant.distribution.v1.ListEntitlementGrantsRequest\x1a7.elephant.distribution.v1.ListEntitlementGrantsResponse\x12\x85\x01\n" +
+	"\x11RevokeEntitlement\x122.elephant.distribution.v1.RevokeEntitlementRequest\x1a3.elephant.distribution.v1.RevokeEntitlementResponse\x12\x8d\x01\n" +
+	"\x15ListEntitlementGrants\x126.elephant.distribution.v1.ListEntitlementGrantsRequest\x1a7.elephant.distribution.v1.ListEntitlementGrantsResponse\"\x03\x90\x02\x01\x12\x85\x01\n" +
 	"\x14RegisterIngestSource\x125.elephant.distribution.v1.RegisterIngestSourceRequest\x1a6.elephant.distribution.v1.RegisterIngestSourceResponse\x12\x7f\n" +
 	"\x12UpdateIngestSource\x123.elephant.distribution.v1.UpdateIngestSourceRequest\x1a4.elephant.distribution.v1.UpdateIngestSourceResponse\x12|\n" +
 	"\x11ListIngestSources\x122.elephant.distribution.v1.ListIngestSourcesRequest\x1a3.elephant.distribution.v1.ListIngestSourcesResponse\x12\x88\x01\n" +
 	"\x15AddIngestSourceWriter\x126.elephant.distribution.v1.AddIngestSourceWriterRequest\x1a7.elephant.distribution.v1.AddIngestSourceWriterResponse\x12\x91\x01\n" +
 	"\x18RemoveIngestSourceWriter\x129.elephant.distribution.v1.RemoveIngestSourceWriterRequest\x1a:.elephant.distribution.v1.RemoveIngestSourceWriterResponse\x12m\n" +
-	"\fSetSyncState\x12-.elephant.distribution.v1.SetSyncStateRequest\x1a..elephant.distribution.v1.SetSyncStateResponse\x12p\n" +
-	"\rGetSyncStatus\x12..elephant.distribution.v1.GetSyncStatusRequest\x1a/.elephant.distribution.v1.GetSyncStatusResponse\x12v\n" +
+	"\fSetSyncState\x12-.elephant.distribution.v1.SetSyncStateRequest\x1a..elephant.distribution.v1.SetSyncStateResponse\x12u\n" +
+	"\rGetSyncStatus\x12..elephant.distribution.v1.GetSyncStatusRequest\x1a/.elephant.distribution.v1.GetSyncStatusResponse\"\x03\x90\x02\x01\x12v\n" +
 	"\x0fListSyncSources\x120.elephant.distribution.v1.ListSyncSourcesRequest\x1a1.elephant.distribution.v1.ListSyncSourcesResponse\x12p\n" +
-	"\rEraseDocument\x12..elephant.distribution.v1.EraseDocumentRequest\x1a/.elephant.distribution.v1.EraseDocumentResponse\x12y\n" +
-	"\x10GetErasureStatus\x121.elephant.distribution.v1.GetErasureStatusRequest\x1a2.elephant.distribution.v1.GetErasureStatusResponse\x12\x8b\x01\n" +
+	"\rEraseDocument\x12..elephant.distribution.v1.EraseDocumentRequest\x1a/.elephant.distribution.v1.EraseDocumentResponse\x12~\n" +
+	"\x10GetErasureStatus\x121.elephant.distribution.v1.GetErasureStatusRequest\x1a2.elephant.distribution.v1.GetErasureStatusResponse\"\x03\x90\x02\x01\x12\x8b\x01\n" +
 	"\x16RematerializePartition\x127.elephant.distribution.v1.RematerializePartitionRequest\x1a8.elephant.distribution.v1.RematerializePartitionResponse\x12\x88\x01\n" +
-	"\x15CreateIndexGeneration\x126.elephant.distribution.v1.CreateIndexGenerationRequest\x1a7.elephant.distribution.v1.CreateIndexGenerationResponse\x12\x85\x01\n" +
-	"\x14ListIndexGenerations\x125.elephant.distribution.v1.ListIndexGenerationsRequest\x1a6.elephant.distribution.v1.ListIndexGenerationsResponse\x12\x8e\x01\n" +
+	"\x15CreateIndexGeneration\x126.elephant.distribution.v1.CreateIndexGenerationRequest\x1a7.elephant.distribution.v1.CreateIndexGenerationResponse\x12\x8a\x01\n" +
+	"\x14ListIndexGenerations\x125.elephant.distribution.v1.ListIndexGenerationsRequest\x1a6.elephant.distribution.v1.ListIndexGenerationsResponse\"\x03\x90\x02\x01\x12\x8e\x01\n" +
 	"\x17ActivateIndexGeneration\x128.elephant.distribution.v1.ActivateIndexGenerationRequest\x1a9.elephant.distribution.v1.ActivateIndexGenerationResponse\x12\x88\x01\n" +
-	"\x15DeleteIndexGeneration\x126.elephant.distribution.v1.DeleteIndexGenerationRequest\x1a7.elephant.distribution.v1.DeleteIndexGenerationResponse2\xda\n" +
-	"\n" +
-	"\x0eContentService\x12v\n" +
-	"\x0fGetNewDocuments\x120.elephant.distribution.v1.GetNewDocumentsRequest\x1a1.elephant.distribution.v1.GetNewDocumentsResponse\x12s\n" +
-	"\x0eGetSigningKeys\x12/.elephant.distribution.v1.GetSigningKeysRequest\x1a0.elephant.distribution.v1.GetSigningKeysResponse\x12j\n" +
-	"\vGetDocument\x12,.elephant.distribution.v1.GetDocumentRequest\x1a-.elephant.distribution.v1.GetDocumentResponse\x12\x7f\n" +
+	"\x15DeleteIndexGeneration\x126.elephant.distribution.v1.DeleteIndexGenerationRequest\x1a7.elephant.distribution.v1.DeleteIndexGenerationResponse2\x82\v\n" +
+	"\x0eContentService\x12{\n" +
+	"\x0fGetNewDocuments\x120.elephant.distribution.v1.GetNewDocumentsRequest\x1a1.elephant.distribution.v1.GetNewDocumentsResponse\"\x03\x90\x02\x01\x12x\n" +
+	"\x0eGetSigningKeys\x12/.elephant.distribution.v1.GetSigningKeysRequest\x1a0.elephant.distribution.v1.GetSigningKeysResponse\"\x03\x90\x02\x01\x12o\n" +
+	"\vGetDocument\x12,.elephant.distribution.v1.GetDocumentRequest\x1a-.elephant.distribution.v1.GetDocumentResponse\"\x03\x90\x02\x01\x12\x7f\n" +
 	"\x12CreateImportUpload\x123.elephant.distribution.v1.CreateImportUploadRequest\x1a4.elephant.distribution.v1.CreateImportUploadResponse\x12\x85\x01\n" +
-	"\x14FinalizeImportUpload\x125.elephant.distribution.v1.FinalizeImportUploadRequest\x1a6.elephant.distribution.v1.FinalizeImportUploadResponse\x12v\n" +
-	"\x0fGetImportStatus\x120.elephant.distribution.v1.GetImportStatusRequest\x1a1.elephant.distribution.v1.GetImportStatusResponse\x12j\n" +
-	"\vListImports\x12,.elephant.distribution.v1.ListImportsRequest\x1a-.elephant.distribution.v1.ListImportsResponse\x12m\n" +
-	"\fCancelImport\x12-.elephant.distribution.v1.CancelImportRequest\x1a..elephant.distribution.v1.CancelImportResponse\x12\x88\x01\n" +
-	"\x15ListPublishedVersions\x126.elephant.distribution.v1.ListPublishedVersionsRequest\x1a7.elephant.distribution.v1.ListPublishedVersionsResponse\x12\x82\x01\n" +
-	"\x13ListPlannedVersions\x124.elephant.distribution.v1.ListPlannedVersionsRequest\x1a5.elephant.distribution.v1.ListPlannedVersionsResponse\x12\x82\x01\n" +
-	"\x13GetDocumentVersions\x124.elephant.distribution.v1.GetDocumentVersionsRequest\x1a5.elephant.distribution.v1.GetDocumentVersionsResponse2\x9e\x03\n" +
+	"\x14FinalizeImportUpload\x125.elephant.distribution.v1.FinalizeImportUploadRequest\x1a6.elephant.distribution.v1.FinalizeImportUploadResponse\x12{\n" +
+	"\x0fGetImportStatus\x120.elephant.distribution.v1.GetImportStatusRequest\x1a1.elephant.distribution.v1.GetImportStatusResponse\"\x03\x90\x02\x01\x12o\n" +
+	"\vListImports\x12,.elephant.distribution.v1.ListImportsRequest\x1a-.elephant.distribution.v1.ListImportsResponse\"\x03\x90\x02\x01\x12m\n" +
+	"\fCancelImport\x12-.elephant.distribution.v1.CancelImportRequest\x1a..elephant.distribution.v1.CancelImportResponse\x12\x8d\x01\n" +
+	"\x15ListPublishedVersions\x126.elephant.distribution.v1.ListPublishedVersionsRequest\x1a7.elephant.distribution.v1.ListPublishedVersionsResponse\"\x03\x90\x02\x01\x12\x87\x01\n" +
+	"\x13ListPlannedVersions\x124.elephant.distribution.v1.ListPlannedVersionsRequest\x1a5.elephant.distribution.v1.ListPlannedVersionsResponse\"\x03\x90\x02\x01\x12\x87\x01\n" +
+	"\x13GetDocumentVersions\x124.elephant.distribution.v1.GetDocumentVersionsRequest\x1a5.elephant.distribution.v1.GetDocumentVersionsResponse\"\x03\x90\x02\x012\x9e\x03\n" +
 	"\x0eArchiveService\x12\x88\x01\n" +
 	"\x15ListArchivedDocuments\x126.elephant.distribution.v1.ListArchivedDocumentsRequest\x1a7.elephant.distribution.v1.ListArchivedDocumentsResponse\x12|\n" +
 	"\x11ListArchiveChunks\x122.elephant.distribution.v1.ListArchiveChunksRequest\x1a3.elephant.distribution.v1.ListArchiveChunksResponse\x12\x82\x01\n" +

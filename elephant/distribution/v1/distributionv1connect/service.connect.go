@@ -495,36 +495,42 @@ func NewConfigurationServiceClient(httpClient connect.HTTPClient, baseURL string
 			httpClient,
 			baseURL+ConfigurationServiceGetActiveConfigGenerationProcedure,
 			connect.WithSchema(configurationServiceMethods.ByName("GetActiveConfigGeneration")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		listConfigGenerations: connect.NewClient[v1.ListConfigGenerationsRequest, v1.ListConfigGenerationsResponse](
 			httpClient,
 			baseURL+ConfigurationServiceListConfigGenerationsProcedure,
 			connect.WithSchema(configurationServiceMethods.ByName("ListConfigGenerations")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		getSchema: connect.NewClient[v1.GetSchemaRequest, v1.GetSchemaResponse](
 			httpClient,
 			baseURL+ConfigurationServiceGetSchemaProcedure,
 			connect.WithSchema(configurationServiceMethods.ByName("GetSchema")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		getAllActiveSchemas: connect.NewClient[v1.GetAllActiveSchemasRequest, v1.GetAllActiveSchemasResponse](
 			httpClient,
 			baseURL+ConfigurationServiceGetAllActiveSchemasProcedure,
 			connect.WithSchema(configurationServiceMethods.ByName("GetAllActiveSchemas")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		getDocumentTypes: connect.NewClient[v1.GetDocumentTypesRequest, v1.GetDocumentTypesResponse](
 			httpClient,
 			baseURL+ConfigurationServiceGetDocumentTypesProcedure,
 			connect.WithSchema(configurationServiceMethods.ByName("GetDocumentTypes")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		getTypeConfiguration: connect.NewClient[v1.GetTypeConfigurationRequest, v1.GetTypeConfigurationResponse](
 			httpClient,
 			baseURL+ConfigurationServiceGetTypeConfigurationProcedure,
 			connect.WithSchema(configurationServiceMethods.ByName("GetTypeConfiguration")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		setRendererSecret: connect.NewClient[v1.SetRendererSecretRequest, v1.SetRendererSecretResponse](
@@ -543,6 +549,7 @@ func NewConfigurationServiceClient(httpClient connect.HTTPClient, baseURL string
 			httpClient,
 			baseURL+ConfigurationServiceListRendererSecretsProcedure,
 			connect.WithSchema(configurationServiceMethods.ByName("ListRendererSecrets")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		grantEntitlement: connect.NewClient[v1.GrantEntitlementRequest, v1.GrantEntitlementResponse](
@@ -561,6 +568,7 @@ func NewConfigurationServiceClient(httpClient connect.HTTPClient, baseURL string
 			httpClient,
 			baseURL+ConfigurationServiceListEntitlementGrantsProcedure,
 			connect.WithSchema(configurationServiceMethods.ByName("ListEntitlementGrants")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		registerIngestSource: connect.NewClient[v1.RegisterIngestSourceRequest, v1.RegisterIngestSourceResponse](
@@ -603,6 +611,7 @@ func NewConfigurationServiceClient(httpClient connect.HTTPClient, baseURL string
 			httpClient,
 			baseURL+ConfigurationServiceGetSyncStatusProcedure,
 			connect.WithSchema(configurationServiceMethods.ByName("GetSyncStatus")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		listSyncSources: connect.NewClient[v1.ListSyncSourcesRequest, v1.ListSyncSourcesResponse](
@@ -621,6 +630,7 @@ func NewConfigurationServiceClient(httpClient connect.HTTPClient, baseURL string
 			httpClient,
 			baseURL+ConfigurationServiceGetErasureStatusProcedure,
 			connect.WithSchema(configurationServiceMethods.ByName("GetErasureStatus")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		rematerializePartition: connect.NewClient[v1.RematerializePartitionRequest, v1.RematerializePartitionResponse](
@@ -639,6 +649,7 @@ func NewConfigurationServiceClient(httpClient connect.HTTPClient, baseURL string
 			httpClient,
 			baseURL+ConfigurationServiceListIndexGenerationsProcedure,
 			connect.WithSchema(configurationServiceMethods.ByName("ListIndexGenerations")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		activateIndexGeneration: connect.NewClient[v1.ActivateIndexGenerationRequest, v1.ActivateIndexGenerationResponse](
@@ -1162,36 +1173,42 @@ func NewConfigurationServiceHandler(svc ConfigurationServiceHandler, opts ...con
 		ConfigurationServiceGetActiveConfigGenerationProcedure,
 		svc.GetActiveConfigGeneration,
 		connect.WithSchema(configurationServiceMethods.ByName("GetActiveConfigGeneration")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	configurationServiceListConfigGenerationsHandler := connect.NewUnaryHandler(
 		ConfigurationServiceListConfigGenerationsProcedure,
 		svc.ListConfigGenerations,
 		connect.WithSchema(configurationServiceMethods.ByName("ListConfigGenerations")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	configurationServiceGetSchemaHandler := connect.NewUnaryHandler(
 		ConfigurationServiceGetSchemaProcedure,
 		svc.GetSchema,
 		connect.WithSchema(configurationServiceMethods.ByName("GetSchema")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	configurationServiceGetAllActiveSchemasHandler := connect.NewUnaryHandler(
 		ConfigurationServiceGetAllActiveSchemasProcedure,
 		svc.GetAllActiveSchemas,
 		connect.WithSchema(configurationServiceMethods.ByName("GetAllActiveSchemas")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	configurationServiceGetDocumentTypesHandler := connect.NewUnaryHandler(
 		ConfigurationServiceGetDocumentTypesProcedure,
 		svc.GetDocumentTypes,
 		connect.WithSchema(configurationServiceMethods.ByName("GetDocumentTypes")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	configurationServiceGetTypeConfigurationHandler := connect.NewUnaryHandler(
 		ConfigurationServiceGetTypeConfigurationProcedure,
 		svc.GetTypeConfiguration,
 		connect.WithSchema(configurationServiceMethods.ByName("GetTypeConfiguration")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	configurationServiceSetRendererSecretHandler := connect.NewUnaryHandler(
@@ -1210,6 +1227,7 @@ func NewConfigurationServiceHandler(svc ConfigurationServiceHandler, opts ...con
 		ConfigurationServiceListRendererSecretsProcedure,
 		svc.ListRendererSecrets,
 		connect.WithSchema(configurationServiceMethods.ByName("ListRendererSecrets")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	configurationServiceGrantEntitlementHandler := connect.NewUnaryHandler(
@@ -1228,6 +1246,7 @@ func NewConfigurationServiceHandler(svc ConfigurationServiceHandler, opts ...con
 		ConfigurationServiceListEntitlementGrantsProcedure,
 		svc.ListEntitlementGrants,
 		connect.WithSchema(configurationServiceMethods.ByName("ListEntitlementGrants")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	configurationServiceRegisterIngestSourceHandler := connect.NewUnaryHandler(
@@ -1270,6 +1289,7 @@ func NewConfigurationServiceHandler(svc ConfigurationServiceHandler, opts ...con
 		ConfigurationServiceGetSyncStatusProcedure,
 		svc.GetSyncStatus,
 		connect.WithSchema(configurationServiceMethods.ByName("GetSyncStatus")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	configurationServiceListSyncSourcesHandler := connect.NewUnaryHandler(
@@ -1288,6 +1308,7 @@ func NewConfigurationServiceHandler(svc ConfigurationServiceHandler, opts ...con
 		ConfigurationServiceGetErasureStatusProcedure,
 		svc.GetErasureStatus,
 		connect.WithSchema(configurationServiceMethods.ByName("GetErasureStatus")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	configurationServiceRematerializePartitionHandler := connect.NewUnaryHandler(
@@ -1306,6 +1327,7 @@ func NewConfigurationServiceHandler(svc ConfigurationServiceHandler, opts ...con
 		ConfigurationServiceListIndexGenerationsProcedure,
 		svc.ListIndexGenerations,
 		connect.WithSchema(configurationServiceMethods.ByName("ListIndexGenerations")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	configurationServiceActivateIndexGenerationHandler := connect.NewUnaryHandler(
@@ -1686,18 +1708,21 @@ func NewContentServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+ContentServiceGetNewDocumentsProcedure,
 			connect.WithSchema(contentServiceMethods.ByName("GetNewDocuments")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		getSigningKeys: connect.NewClient[v1.GetSigningKeysRequest, v1.GetSigningKeysResponse](
 			httpClient,
 			baseURL+ContentServiceGetSigningKeysProcedure,
 			connect.WithSchema(contentServiceMethods.ByName("GetSigningKeys")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		getDocument: connect.NewClient[v1.GetDocumentRequest, v1.GetDocumentResponse](
 			httpClient,
 			baseURL+ContentServiceGetDocumentProcedure,
 			connect.WithSchema(contentServiceMethods.ByName("GetDocument")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		createImportUpload: connect.NewClient[v1.CreateImportUploadRequest, v1.CreateImportUploadResponse](
@@ -1716,12 +1741,14 @@ func NewContentServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+ContentServiceGetImportStatusProcedure,
 			connect.WithSchema(contentServiceMethods.ByName("GetImportStatus")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		listImports: connect.NewClient[v1.ListImportsRequest, v1.ListImportsResponse](
 			httpClient,
 			baseURL+ContentServiceListImportsProcedure,
 			connect.WithSchema(contentServiceMethods.ByName("ListImports")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		cancelImport: connect.NewClient[v1.CancelImportRequest, v1.CancelImportResponse](
@@ -1734,18 +1761,21 @@ func NewContentServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+ContentServiceListPublishedVersionsProcedure,
 			connect.WithSchema(contentServiceMethods.ByName("ListPublishedVersions")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		listPlannedVersions: connect.NewClient[v1.ListPlannedVersionsRequest, v1.ListPlannedVersionsResponse](
 			httpClient,
 			baseURL+ContentServiceListPlannedVersionsProcedure,
 			connect.WithSchema(contentServiceMethods.ByName("ListPlannedVersions")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		getDocumentVersions: connect.NewClient[v1.GetDocumentVersionsRequest, v1.GetDocumentVersionsResponse](
 			httpClient,
 			baseURL+ContentServiceGetDocumentVersionsProcedure,
 			connect.WithSchema(contentServiceMethods.ByName("GetDocumentVersions")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -1999,18 +2029,21 @@ func NewContentServiceHandler(svc ContentServiceHandler, opts ...connect.Handler
 		ContentServiceGetNewDocumentsProcedure,
 		svc.GetNewDocuments,
 		connect.WithSchema(contentServiceMethods.ByName("GetNewDocuments")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	contentServiceGetSigningKeysHandler := connect.NewUnaryHandler(
 		ContentServiceGetSigningKeysProcedure,
 		svc.GetSigningKeys,
 		connect.WithSchema(contentServiceMethods.ByName("GetSigningKeys")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	contentServiceGetDocumentHandler := connect.NewUnaryHandler(
 		ContentServiceGetDocumentProcedure,
 		svc.GetDocument,
 		connect.WithSchema(contentServiceMethods.ByName("GetDocument")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	contentServiceCreateImportUploadHandler := connect.NewUnaryHandler(
@@ -2029,12 +2062,14 @@ func NewContentServiceHandler(svc ContentServiceHandler, opts ...connect.Handler
 		ContentServiceGetImportStatusProcedure,
 		svc.GetImportStatus,
 		connect.WithSchema(contentServiceMethods.ByName("GetImportStatus")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	contentServiceListImportsHandler := connect.NewUnaryHandler(
 		ContentServiceListImportsProcedure,
 		svc.ListImports,
 		connect.WithSchema(contentServiceMethods.ByName("ListImports")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	contentServiceCancelImportHandler := connect.NewUnaryHandler(
@@ -2047,18 +2082,21 @@ func NewContentServiceHandler(svc ContentServiceHandler, opts ...connect.Handler
 		ContentServiceListPublishedVersionsProcedure,
 		svc.ListPublishedVersions,
 		connect.WithSchema(contentServiceMethods.ByName("ListPublishedVersions")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	contentServiceListPlannedVersionsHandler := connect.NewUnaryHandler(
 		ContentServiceListPlannedVersionsProcedure,
 		svc.ListPlannedVersions,
 		connect.WithSchema(contentServiceMethods.ByName("ListPlannedVersions")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	contentServiceGetDocumentVersionsHandler := connect.NewUnaryHandler(
 		ContentServiceGetDocumentVersionsProcedure,
 		svc.GetDocumentVersions,
 		connect.WithSchema(contentServiceMethods.ByName("GetDocumentVersions")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/elephant.distribution.v1.ContentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

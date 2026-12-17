@@ -139,12 +139,14 @@ func NewBlogsServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+BlogsServiceListBlogsProcedure,
 			connect.WithSchema(blogsServiceMethods.ByName("ListBlogs")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		getBlog: connect.NewClient[v1.GetBlogRequest, v1.GetBlogResponse](
 			httpClient,
 			baseURL+BlogsServiceGetBlogProcedure,
 			connect.WithSchema(blogsServiceMethods.ByName("GetBlog")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		deleteBlog: connect.NewClient[v1.DeleteBlogRequest, v1.DeleteBlogResponse](
@@ -245,12 +247,14 @@ func NewBlogsServiceHandler(svc BlogsServiceHandler, opts ...connect.HandlerOpti
 		BlogsServiceListBlogsProcedure,
 		svc.ListBlogs,
 		connect.WithSchema(blogsServiceMethods.ByName("ListBlogs")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	blogsServiceGetBlogHandler := connect.NewUnaryHandler(
 		BlogsServiceGetBlogProcedure,
 		svc.GetBlog,
 		connect.WithSchema(blogsServiceMethods.ByName("GetBlog")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	blogsServiceDeleteBlogHandler := connect.NewUnaryHandler(
@@ -359,18 +363,21 @@ func NewPostsServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+PostsServiceListPostsProcedure,
 			connect.WithSchema(postsServiceMethods.ByName("ListPosts")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		listPinnedPosts: connect.NewClient[v1.ListPinnedPostsRequest, v1.ListPinnedPostsResponse](
 			httpClient,
 			baseURL+PostsServiceListPinnedPostsProcedure,
 			connect.WithSchema(postsServiceMethods.ByName("ListPinnedPosts")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		getPost: connect.NewClient[v1.GetPostRequest, v1.GetPostResponse](
 			httpClient,
 			baseURL+PostsServiceGetPostProcedure,
 			connect.WithSchema(postsServiceMethods.ByName("GetPost")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		updatePost: connect.NewClient[v1.UpdatePostRequest, v1.UpdatePostResponse](
@@ -501,18 +508,21 @@ func NewPostsServiceHandler(svc PostsServiceHandler, opts ...connect.HandlerOpti
 		PostsServiceListPostsProcedure,
 		svc.ListPosts,
 		connect.WithSchema(postsServiceMethods.ByName("ListPosts")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	postsServiceListPinnedPostsHandler := connect.NewUnaryHandler(
 		PostsServiceListPinnedPostsProcedure,
 		svc.ListPinnedPosts,
 		connect.WithSchema(postsServiceMethods.ByName("ListPinnedPosts")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	postsServiceGetPostHandler := connect.NewUnaryHandler(
 		PostsServiceGetPostProcedure,
 		svc.GetPost,
 		connect.WithSchema(postsServiceMethods.ByName("GetPost")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	postsServiceUpdatePostHandler := connect.NewUnaryHandler(
@@ -648,18 +658,21 @@ func NewConfigurationServiceClient(httpClient connect.HTTPClient, baseURL string
 			httpClient,
 			baseURL+ConfigurationServiceGetActiveConfigGenerationProcedure,
 			connect.WithSchema(configurationServiceMethods.ByName("GetActiveConfigGeneration")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		listConfigGenerations: connect.NewClient[v1.ListConfigGenerationsRequest, v1.ListConfigGenerationsResponse](
 			httpClient,
 			baseURL+ConfigurationServiceListConfigGenerationsProcedure,
 			connect.WithSchema(configurationServiceMethods.ByName("ListConfigGenerations")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		getSchema: connect.NewClient[v1.GetSchemaRequest, v1.GetSchemaResponse](
 			httpClient,
 			baseURL+ConfigurationServiceGetSchemaProcedure,
 			connect.WithSchema(configurationServiceMethods.ByName("GetSchema")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -746,18 +759,21 @@ func NewConfigurationServiceHandler(svc ConfigurationServiceHandler, opts ...con
 		ConfigurationServiceGetActiveConfigGenerationProcedure,
 		svc.GetActiveConfigGeneration,
 		connect.WithSchema(configurationServiceMethods.ByName("GetActiveConfigGeneration")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	configurationServiceListConfigGenerationsHandler := connect.NewUnaryHandler(
 		ConfigurationServiceListConfigGenerationsProcedure,
 		svc.ListConfigGenerations,
 		connect.WithSchema(configurationServiceMethods.ByName("ListConfigGenerations")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	configurationServiceGetSchemaHandler := connect.NewUnaryHandler(
 		ConfigurationServiceGetSchemaProcedure,
 		svc.GetSchema,
 		connect.WithSchema(configurationServiceMethods.ByName("GetSchema")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/elephant.live.v1.ConfigurationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

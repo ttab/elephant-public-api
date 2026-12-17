@@ -242,12 +242,14 @@ func NewDeliveryServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+DeliveryServiceGetDestinationProcedure,
 			connect.WithSchema(deliveryServiceMethods.ByName("GetDestination")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		listDestinations: connect.NewClient[v1.ListDestinationsRequest, v1.ListDestinationsResponse](
 			httpClient,
 			baseURL+DeliveryServiceListDestinationsProcedure,
 			connect.WithSchema(deliveryServiceMethods.ByName("ListDestinations")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		deleteDestination: connect.NewClient[v1.DeleteDestinationRequest, v1.DeleteDestinationResponse](
@@ -284,6 +286,7 @@ func NewDeliveryServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+DeliveryServiceGetCatchupStatusProcedure,
 			connect.WithSchema(deliveryServiceMethods.ByName("GetCatchupStatus")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		resumeDestination: connect.NewClient[v1.ResumeDestinationRequest, v1.ResumeDestinationResponse](
@@ -320,6 +323,7 @@ func NewDeliveryServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+DeliveryServiceListDeliveryOperationsProcedure,
 			connect.WithSchema(deliveryServiceMethods.ByName("ListDeliveryOperations")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -582,12 +586,14 @@ func NewDeliveryServiceHandler(svc DeliveryServiceHandler, opts ...connect.Handl
 		DeliveryServiceGetDestinationProcedure,
 		svc.GetDestination,
 		connect.WithSchema(deliveryServiceMethods.ByName("GetDestination")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	deliveryServiceListDestinationsHandler := connect.NewUnaryHandler(
 		DeliveryServiceListDestinationsProcedure,
 		svc.ListDestinations,
 		connect.WithSchema(deliveryServiceMethods.ByName("ListDestinations")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	deliveryServiceDeleteDestinationHandler := connect.NewUnaryHandler(
@@ -624,6 +630,7 @@ func NewDeliveryServiceHandler(svc DeliveryServiceHandler, opts ...connect.Handl
 		DeliveryServiceGetCatchupStatusProcedure,
 		svc.GetCatchupStatus,
 		connect.WithSchema(deliveryServiceMethods.ByName("GetCatchupStatus")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	deliveryServiceResumeDestinationHandler := connect.NewUnaryHandler(
@@ -660,6 +667,7 @@ func NewDeliveryServiceHandler(svc DeliveryServiceHandler, opts ...connect.Handl
 		DeliveryServiceListDeliveryOperationsProcedure,
 		svc.ListDeliveryOperations,
 		connect.WithSchema(deliveryServiceMethods.ByName("ListDeliveryOperations")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/elephant.distribution.v1.DeliveryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

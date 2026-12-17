@@ -17,25 +17,37 @@ service HubService {
   // --- Artifact browsing ---
 
   // ListArtifacts returns artifacts, optionally filtered by kind.
-  rpc ListArtifacts(ListArtifactsRequest) returns (ListArtifactsResponse);
+  rpc ListArtifacts(ListArtifactsRequest) returns (ListArtifactsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // GetArtifact returns metadata for a specific artifact.
-  rpc GetArtifact(GetArtifactRequest) returns (GetArtifactResponse);
+  rpc GetArtifact(GetArtifactRequest) returns (GetArtifactResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // GetArtifactVersion returns a specific version of an artifact including its manifest.
-  rpc GetArtifactVersion(GetArtifactVersionRequest) returns (GetArtifactVersionResponse);
+  rpc GetArtifactVersion(GetArtifactVersionRequest) returns (GetArtifactVersionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // GetArtifactAsset streams the contents of a specific asset file: the
   // asset's metadata, then its bytes in chunks. An artifact or version the
   // caller cannot see is answered NOT_FOUND, as one that does not exist.
-  rpc GetArtifactAsset(GetArtifactAssetRequest) returns (stream GetArtifactAssetResponse);
+  rpc GetArtifactAsset(GetArtifactAssetRequest) returns (stream GetArtifactAssetResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
   // --- Documentation ---
 
   // ListDocumentation returns the available documentation files for an artifact version.
-  rpc ListDocumentation(ListDocumentationRequest) returns (ListDocumentationResponse);
+  rpc ListDocumentation(ListDocumentationRequest) returns (ListDocumentationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // GetDocumentation streams the contents of a specific documentation
   // file: the file's metadata, then its bytes in chunks. An artifact or
   // version the caller cannot see is answered NOT_FOUND, as one that does
   // not exist.
-  rpc GetDocumentation(GetDocumentationRequest) returns (stream GetDocumentationResponse);
+  rpc GetDocumentation(GetDocumentationRequest) returns (stream GetDocumentationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
   // --- Publishing ---
 
@@ -60,7 +72,9 @@ service HubService {
   // consumer verifying an artifact signature can check the status of the
   // signing key. Public: no authentication is required, as for the artifact
   // browsing RPCs.
-  rpc GetPublishingKey(GetPublishingKeyRequest) returns (GetPublishingKeyResponse);
+  rpc GetPublishingKey(GetPublishingKeyRequest) returns (GetPublishingKeyResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // DeactivatePublishingKey deactivates an active publishing key (e.g. for rotation).
   rpc DeactivatePublishingKey(DeactivatePublishingKeyRequest) returns (DeactivatePublishingKeyResponse);
   // ActivatePublishingKey activates a pending or deactivated publishing key.

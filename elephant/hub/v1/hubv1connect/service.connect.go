@@ -229,36 +229,42 @@ func NewHubServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			httpClient,
 			baseURL+HubServiceListArtifactsProcedure,
 			connect.WithSchema(hubServiceMethods.ByName("ListArtifacts")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		getArtifact: connect.NewClient[v1.GetArtifactRequest, v1.GetArtifactResponse](
 			httpClient,
 			baseURL+HubServiceGetArtifactProcedure,
 			connect.WithSchema(hubServiceMethods.ByName("GetArtifact")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		getArtifactVersion: connect.NewClient[v1.GetArtifactVersionRequest, v1.GetArtifactVersionResponse](
 			httpClient,
 			baseURL+HubServiceGetArtifactVersionProcedure,
 			connect.WithSchema(hubServiceMethods.ByName("GetArtifactVersion")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		getArtifactAsset: connect.NewClient[v1.GetArtifactAssetRequest, v1.GetArtifactAssetResponse](
 			httpClient,
 			baseURL+HubServiceGetArtifactAssetProcedure,
 			connect.WithSchema(hubServiceMethods.ByName("GetArtifactAsset")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		listDocumentation: connect.NewClient[v1.ListDocumentationRequest, v1.ListDocumentationResponse](
 			httpClient,
 			baseURL+HubServiceListDocumentationProcedure,
 			connect.WithSchema(hubServiceMethods.ByName("ListDocumentation")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		getDocumentation: connect.NewClient[v1.GetDocumentationRequest, v1.GetDocumentationResponse](
 			httpClient,
 			baseURL+HubServiceGetDocumentationProcedure,
 			connect.WithSchema(hubServiceMethods.ByName("GetDocumentation")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		publishVersion: connect.NewClient[v1.PublishVersionRequest, v1.PublishVersionResponse](
@@ -301,6 +307,7 @@ func NewHubServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			httpClient,
 			baseURL+HubServiceGetPublishingKeyProcedure,
 			connect.WithSchema(hubServiceMethods.ByName("GetPublishingKey")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		deactivatePublishingKey: connect.NewClient[v1.DeactivatePublishingKeyRequest, v1.DeactivatePublishingKeyResponse](
@@ -614,36 +621,42 @@ func NewHubServiceHandler(svc HubServiceHandler, opts ...connect.HandlerOption) 
 		HubServiceListArtifactsProcedure,
 		svc.ListArtifacts,
 		connect.WithSchema(hubServiceMethods.ByName("ListArtifacts")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	hubServiceGetArtifactHandler := connect.NewUnaryHandler(
 		HubServiceGetArtifactProcedure,
 		svc.GetArtifact,
 		connect.WithSchema(hubServiceMethods.ByName("GetArtifact")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	hubServiceGetArtifactVersionHandler := connect.NewUnaryHandler(
 		HubServiceGetArtifactVersionProcedure,
 		svc.GetArtifactVersion,
 		connect.WithSchema(hubServiceMethods.ByName("GetArtifactVersion")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	hubServiceGetArtifactAssetHandler := connect.NewServerStreamHandler(
 		HubServiceGetArtifactAssetProcedure,
 		svc.GetArtifactAsset,
 		connect.WithSchema(hubServiceMethods.ByName("GetArtifactAsset")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	hubServiceListDocumentationHandler := connect.NewUnaryHandler(
 		HubServiceListDocumentationProcedure,
 		svc.ListDocumentation,
 		connect.WithSchema(hubServiceMethods.ByName("ListDocumentation")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	hubServiceGetDocumentationHandler := connect.NewServerStreamHandler(
 		HubServiceGetDocumentationProcedure,
 		svc.GetDocumentation,
 		connect.WithSchema(hubServiceMethods.ByName("GetDocumentation")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	hubServicePublishVersionHandler := connect.NewUnaryHandler(
@@ -686,6 +699,7 @@ func NewHubServiceHandler(svc HubServiceHandler, opts ...connect.HandlerOption) 
 		HubServiceGetPublishingKeyProcedure,
 		svc.GetPublishingKey,
 		connect.WithSchema(hubServiceMethods.ByName("GetPublishingKey")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	hubServiceDeactivatePublishingKeyHandler := connect.NewUnaryHandler(

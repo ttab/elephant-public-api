@@ -112,12 +112,14 @@ func NewSearchServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+SearchServiceQueryProcedure,
 			connect.WithSchema(searchServiceMethods.ByName("Query")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		getMappings: connect.NewClient[v1.GetMappingsRequest, v1.GetMappingsResponse](
 			httpClient,
 			baseURL+SearchServiceGetMappingsProcedure,
 			connect.WithSchema(searchServiceMethods.ByName("GetMappings")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -207,12 +209,14 @@ func NewSearchServiceHandler(svc SearchServiceHandler, opts ...connect.HandlerOp
 		SearchServiceQueryProcedure,
 		svc.Query,
 		connect.WithSchema(searchServiceMethods.ByName("Query")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	searchServiceGetMappingsHandler := connect.NewUnaryHandler(
 		SearchServiceGetMappingsProcedure,
 		svc.GetMappings,
 		connect.WithSchema(searchServiceMethods.ByName("GetMappings")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/elephant.distribution.v1.SearchService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
