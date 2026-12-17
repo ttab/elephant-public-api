@@ -203,6 +203,15 @@ doubt, leave a method unmarked. The option also lets the Connect handler of a
 unary method accept the call over HTTP GET; a Connect client only uses GET
 when it is built with `connect.WithHTTPGet()`.
 
+A method that reads unless the request asks for something more can instead
+carry `option (elephant.api.v1.writes_when) = "<field>";`, once per field: a
+call has no side effects when every named field is unset, and is a write when
+any of them is set. Such a method must not also be marked `NO_SIDE_EFFECTS`,
+since a GET that sets one of the fields would then write. The option is
+declared in elephant-api's `elephant/api/v1/options.proto`, which a
+declaration here would vendor with `mage rpc:vendorProto` once an elephant-api
+release carries it. No method here uses it yet.
+
 ## Releasing
 
 A release is a git tag and nothing else. Nothing is stamped with a version, so
