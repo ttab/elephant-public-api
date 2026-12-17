@@ -4,6 +4,13 @@ The log starts at v0.0.11, the earliest release listed here; releases before
 that are not reconstructed. The entries are derived from the release tags, and
 the linked pull requests hold the detail.
 
+## [v0.5.2] - Unreleased
+
+Changes:
+
+- Dependency upgrades: connect to v1.21.1, elephant-api to v0.35.3 and mage to
+  v0.17.2.
+
 ## [v0.5.1] - 2026-12-04
 
 Changes:
