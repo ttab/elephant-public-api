@@ -8,8 +8,8 @@ the linked pull requests hold the detail.
 
 Changes:
 
-- Dependency upgrades: connect to v1.21.1, elephant-api to v0.35.2 and mage to
-  v0.17.1.
+- Dependency upgrades: connect to v1.21.1, elephant-api to v0.35.3 and mage to
+  v0.17.2.
 
 ## [v0.5.1] - 2026-12-04
 
