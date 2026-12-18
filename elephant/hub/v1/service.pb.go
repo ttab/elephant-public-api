@@ -5417,24 +5417,24 @@ const file_elephant_hub_v1_service_proto_rawDesc = "" +
 	"(ACCESS_CHANGE_TYPE_ARTIFACT_MADE_PRIVATE\x10\x05\x12+\n" +
 	"'ACCESS_CHANGE_TYPE_ARTIFACT_MADE_PUBLIC\x10\x06\x12\"\n" +
 	"\x1eACCESS_CHANGE_TYPE_GRANT_ADDED\x10\a\x12&\n" +
-	"\"ACCESS_CHANGE_TYPE_GRANT_WITHDRAWN\x10\b2\x86\x16\n" +
+	"\"ACCESS_CHANGE_TYPE_GRANT_WITHDRAWN\x10\b2\xa9\x16\n" +
 	"\n" +
 	"HubService\x12j\n" +
 	"\x11ListOrganisations\x12).elephant.hub.v1.ListOrganisationsRequest\x1a*.elephant.hub.v1.ListOrganisationsResponse\x12p\n" +
-	"\x13ApproveOrganisation\x12+.elephant.hub.v1.ApproveOrganisationRequest\x1a,.elephant.hub.v1.ApproveOrganisationResponse\x12^\n" +
-	"\rListArtifacts\x12%.elephant.hub.v1.ListArtifactsRequest\x1a&.elephant.hub.v1.ListArtifactsResponse\x12X\n" +
-	"\vGetArtifact\x12#.elephant.hub.v1.GetArtifactRequest\x1a$.elephant.hub.v1.GetArtifactResponse\x12m\n" +
-	"\x12GetArtifactVersion\x12*.elephant.hub.v1.GetArtifactVersionRequest\x1a+.elephant.hub.v1.GetArtifactVersionResponse\x12i\n" +
-	"\x10GetArtifactAsset\x12(.elephant.hub.v1.GetArtifactAssetRequest\x1a).elephant.hub.v1.GetArtifactAssetResponse0\x01\x12j\n" +
-	"\x11ListDocumentation\x12).elephant.hub.v1.ListDocumentationRequest\x1a*.elephant.hub.v1.ListDocumentationResponse\x12i\n" +
-	"\x10GetDocumentation\x12(.elephant.hub.v1.GetDocumentationRequest\x1a).elephant.hub.v1.GetDocumentationResponse0\x01\x12a\n" +
+	"\x13ApproveOrganisation\x12+.elephant.hub.v1.ApproveOrganisationRequest\x1a,.elephant.hub.v1.ApproveOrganisationResponse\x12c\n" +
+	"\rListArtifacts\x12%.elephant.hub.v1.ListArtifactsRequest\x1a&.elephant.hub.v1.ListArtifactsResponse\"\x03\x90\x02\x01\x12]\n" +
+	"\vGetArtifact\x12#.elephant.hub.v1.GetArtifactRequest\x1a$.elephant.hub.v1.GetArtifactResponse\"\x03\x90\x02\x01\x12r\n" +
+	"\x12GetArtifactVersion\x12*.elephant.hub.v1.GetArtifactVersionRequest\x1a+.elephant.hub.v1.GetArtifactVersionResponse\"\x03\x90\x02\x01\x12n\n" +
+	"\x10GetArtifactAsset\x12(.elephant.hub.v1.GetArtifactAssetRequest\x1a).elephant.hub.v1.GetArtifactAssetResponse\"\x03\x90\x02\x010\x01\x12o\n" +
+	"\x11ListDocumentation\x12).elephant.hub.v1.ListDocumentationRequest\x1a*.elephant.hub.v1.ListDocumentationResponse\"\x03\x90\x02\x01\x12n\n" +
+	"\x10GetDocumentation\x12(.elephant.hub.v1.GetDocumentationRequest\x1a).elephant.hub.v1.GetDocumentationResponse\"\x03\x90\x02\x010\x01\x12a\n" +
 	"\x0ePublishVersion\x12&.elephant.hub.v1.PublishVersionRequest\x1a'.elephant.hub.v1.PublishVersionResponse\x12m\n" +
 	"\x12BulkPublishVersion\x12*.elephant.hub.v1.BulkPublishVersionRequest\x1a+.elephant.hub.v1.BulkPublishVersionResponse\x12^\n" +
 	"\rRevokeVersion\x12%.elephant.hub.v1.RevokeVersionRequest\x1a&.elephant.hub.v1.RevokeVersionResponse\x12v\n" +
 	"\x15RegisterPublishingKey\x12-.elephant.hub.v1.RegisterPublishingKeyRequest\x1a..elephant.hub.v1.RegisterPublishingKeyResponse\x12\x7f\n" +
 	"\x18RegisterOrgPublishingKey\x120.elephant.hub.v1.RegisterOrgPublishingKeyRequest\x1a1.elephant.hub.v1.RegisterOrgPublishingKeyResponse\x12m\n" +
-	"\x12ListPublishingKeys\x12*.elephant.hub.v1.ListPublishingKeysRequest\x1a+.elephant.hub.v1.ListPublishingKeysResponse\x12g\n" +
-	"\x10GetPublishingKey\x12(.elephant.hub.v1.GetPublishingKeyRequest\x1a).elephant.hub.v1.GetPublishingKeyResponse\x12|\n" +
+	"\x12ListPublishingKeys\x12*.elephant.hub.v1.ListPublishingKeysRequest\x1a+.elephant.hub.v1.ListPublishingKeysResponse\x12l\n" +
+	"\x10GetPublishingKey\x12(.elephant.hub.v1.GetPublishingKeyRequest\x1a).elephant.hub.v1.GetPublishingKeyResponse\"\x03\x90\x02\x01\x12|\n" +
 	"\x17DeactivatePublishingKey\x12/.elephant.hub.v1.DeactivatePublishingKeyRequest\x1a0.elephant.hub.v1.DeactivatePublishingKeyResponse\x12v\n" +
 	"\x15ActivatePublishingKey\x12-.elephant.hub.v1.ActivatePublishingKeyRequest\x1a..elephant.hub.v1.ActivatePublishingKeyResponse\x12p\n" +
 	"\x13RevokePublishingKey\x12+.elephant.hub.v1.RevokePublishingKeyRequest\x1a,.elephant.hub.v1.RevokePublishingKeyResponse\x12|\n" +

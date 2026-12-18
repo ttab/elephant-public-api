@@ -2622,35 +2622,35 @@ const file_elephant_live_v1_service_proto_rawDesc = "" +
 	"\aversion\x18\x02 \x01(\tR\aversion\"A\n" +
 	"\x11GetSchemaResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x12\n" +
-	"\x04spec\x18\x02 \x01(\tR\x04spec2\xa1\x04\n" +
+	"\x04spec\x18\x02 \x01(\tR\x04spec2\xab\x04\n" +
 	"\fBlogsService\x12W\n" +
 	"\n" +
 	"CreateBlog\x12#.elephant.live.v1.CreateBlogRequest\x1a$.elephant.live.v1.CreateBlogResponse\x12W\n" +
 	"\n" +
 	"UpdateBlog\x12#.elephant.live.v1.UpdateBlogRequest\x1a$.elephant.live.v1.UpdateBlogResponse\x12`\n" +
-	"\rSetBlogActive\x12&.elephant.live.v1.SetBlogActiveRequest\x1a'.elephant.live.v1.SetBlogActiveResponse\x12T\n" +
-	"\tListBlogs\x12\".elephant.live.v1.ListBlogsRequest\x1a#.elephant.live.v1.ListBlogsResponse\x12N\n" +
-	"\aGetBlog\x12 .elephant.live.v1.GetBlogRequest\x1a!.elephant.live.v1.GetBlogResponse\x12W\n" +
+	"\rSetBlogActive\x12&.elephant.live.v1.SetBlogActiveRequest\x1a'.elephant.live.v1.SetBlogActiveResponse\x12Y\n" +
+	"\tListBlogs\x12\".elephant.live.v1.ListBlogsRequest\x1a#.elephant.live.v1.ListBlogsResponse\"\x03\x90\x02\x01\x12S\n" +
+	"\aGetBlog\x12 .elephant.live.v1.GetBlogRequest\x1a!.elephant.live.v1.GetBlogResponse\"\x03\x90\x02\x01\x12W\n" +
 	"\n" +
-	"DeleteBlog\x12#.elephant.live.v1.DeleteBlogRequest\x1a$.elephant.live.v1.DeleteBlogResponse2\xeb\x05\n" +
+	"DeleteBlog\x12#.elephant.live.v1.DeleteBlogRequest\x1a$.elephant.live.v1.DeleteBlogResponse2\xfa\x05\n" +
 	"\fPostsService\x12W\n" +
 	"\n" +
-	"CreatePost\x12#.elephant.live.v1.CreatePostRequest\x1a$.elephant.live.v1.CreatePostResponse\x12T\n" +
-	"\tListPosts\x12\".elephant.live.v1.ListPostsRequest\x1a#.elephant.live.v1.ListPostsResponse\x12f\n" +
-	"\x0fListPinnedPosts\x12(.elephant.live.v1.ListPinnedPostsRequest\x1a).elephant.live.v1.ListPinnedPostsResponse\x12N\n" +
-	"\aGetPost\x12 .elephant.live.v1.GetPostRequest\x1a!.elephant.live.v1.GetPostResponse\x12W\n" +
+	"CreatePost\x12#.elephant.live.v1.CreatePostRequest\x1a$.elephant.live.v1.CreatePostResponse\x12Y\n" +
+	"\tListPosts\x12\".elephant.live.v1.ListPostsRequest\x1a#.elephant.live.v1.ListPostsResponse\"\x03\x90\x02\x01\x12k\n" +
+	"\x0fListPinnedPosts\x12(.elephant.live.v1.ListPinnedPostsRequest\x1a).elephant.live.v1.ListPinnedPostsResponse\"\x03\x90\x02\x01\x12S\n" +
+	"\aGetPost\x12 .elephant.live.v1.GetPostRequest\x1a!.elephant.live.v1.GetPostResponse\"\x03\x90\x02\x01\x12W\n" +
 	"\n" +
 	"UpdatePost\x12#.elephant.live.v1.UpdatePostRequest\x1a$.elephant.live.v1.UpdatePostResponse\x12W\n" +
 	"\n" +
 	"DeletePost\x12#.elephant.live.v1.DeletePostRequest\x1a$.elephant.live.v1.DeletePostResponse\x12c\n" +
 	"\x0eSetPinPriority\x12'.elephant.live.v1.SetPinPriorityRequest\x1a(.elephant.live.v1.SetPinPriorityResponse\x12]\n" +
-	"\fSetPostFlags\x12%.elephant.live.v1.SetPostFlagsRequest\x1a&.elephant.live.v1.SetPostFlagsResponse2\xf5\x04\n" +
+	"\fSetPostFlags\x12%.elephant.live.v1.SetPostFlagsRequest\x1a&.elephant.live.v1.SetPostFlagsResponse2\x84\x05\n" +
 	"\x14ConfigurationService\x12\x81\x01\n" +
 	"\x18RegisterConfigGeneration\x121.elephant.live.v1.RegisterConfigGenerationRequest\x1a2.elephant.live.v1.RegisterConfigGenerationResponse\x12\x81\x01\n" +
-	"\x18ActivateConfigGeneration\x121.elephant.live.v1.ActivateConfigGenerationRequest\x1a2.elephant.live.v1.ActivateConfigGenerationResponse\x12\x84\x01\n" +
-	"\x19GetActiveConfigGeneration\x122.elephant.live.v1.GetActiveConfigGenerationRequest\x1a3.elephant.live.v1.GetActiveConfigGenerationResponse\x12x\n" +
-	"\x15ListConfigGenerations\x12..elephant.live.v1.ListConfigGenerationsRequest\x1a/.elephant.live.v1.ListConfigGenerationsResponse\x12T\n" +
-	"\tGetSchema\x12\".elephant.live.v1.GetSchemaRequest\x1a#.elephant.live.v1.GetSchemaResponseB=Z;github.com/ttab/elephant-public-api/elephant/live/v1;livev1b\x06proto3"
+	"\x18ActivateConfigGeneration\x121.elephant.live.v1.ActivateConfigGenerationRequest\x1a2.elephant.live.v1.ActivateConfigGenerationResponse\x12\x89\x01\n" +
+	"\x19GetActiveConfigGeneration\x122.elephant.live.v1.GetActiveConfigGenerationRequest\x1a3.elephant.live.v1.GetActiveConfigGenerationResponse\"\x03\x90\x02\x01\x12}\n" +
+	"\x15ListConfigGenerations\x12..elephant.live.v1.ListConfigGenerationsRequest\x1a/.elephant.live.v1.ListConfigGenerationsResponse\"\x03\x90\x02\x01\x12Y\n" +
+	"\tGetSchema\x12\".elephant.live.v1.GetSchemaRequest\x1a#.elephant.live.v1.GetSchemaResponse\"\x03\x90\x02\x01B=Z;github.com/ttab/elephant-public-api/elephant/live/v1;livev1b\x06proto3"
 
 var (
 	file_elephant_live_v1_service_proto_rawDescOnce sync.Once

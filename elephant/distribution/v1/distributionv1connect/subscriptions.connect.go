@@ -171,12 +171,14 @@ func NewSubscriptionsServiceClient(httpClient connect.HTTPClient, baseURL string
 			httpClient,
 			baseURL+SubscriptionsServiceListSubscriptionsProcedure,
 			connect.WithSchema(subscriptionsServiceMethods.ByName("ListSubscriptions")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		getDeliveryFields: connect.NewClient[v1.GetDeliveryFieldsRequest, v1.GetDeliveryFieldsResponse](
 			httpClient,
 			baseURL+SubscriptionsServiceGetDeliveryFieldsProcedure,
 			connect.WithSchema(subscriptionsServiceMethods.ByName("GetDeliveryFields")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		touchSubscription: connect.NewClient[v1.TouchSubscriptionRequest, v1.TouchSubscriptionResponse](
@@ -195,6 +197,7 @@ func NewSubscriptionsServiceClient(httpClient connect.HTTPClient, baseURL string
 			httpClient,
 			baseURL+SubscriptionsServicePreviewSubscriptionProcedure,
 			connect.WithSchema(subscriptionsServiceMethods.ByName("PreviewSubscription")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -362,12 +365,14 @@ func NewSubscriptionsServiceHandler(svc SubscriptionsServiceHandler, opts ...con
 		SubscriptionsServiceListSubscriptionsProcedure,
 		svc.ListSubscriptions,
 		connect.WithSchema(subscriptionsServiceMethods.ByName("ListSubscriptions")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	subscriptionsServiceGetDeliveryFieldsHandler := connect.NewUnaryHandler(
 		SubscriptionsServiceGetDeliveryFieldsProcedure,
 		svc.GetDeliveryFields,
 		connect.WithSchema(subscriptionsServiceMethods.ByName("GetDeliveryFields")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	subscriptionsServiceTouchSubscriptionHandler := connect.NewUnaryHandler(
@@ -386,6 +391,7 @@ func NewSubscriptionsServiceHandler(svc SubscriptionsServiceHandler, opts ...con
 		SubscriptionsServicePreviewSubscriptionProcedure,
 		svc.PreviewSubscription,
 		connect.WithSchema(subscriptionsServiceMethods.ByName("PreviewSubscription")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/elephant.distribution.v1.SubscriptionsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

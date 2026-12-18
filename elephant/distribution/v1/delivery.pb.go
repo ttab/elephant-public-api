@@ -3187,24 +3187,24 @@ const file_elephant_distribution_v1_delivery_proto_rawDesc = "" +
 	"ResumeFrom\x12\x1b\n" +
 	"\x17RESUME_FROM_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aRESUME_FROM_PRIOR_POSITION\x10\x01\x12\x14\n" +
-	"\x10RESUME_FROM_HEAD\x10\x022\xaf\x10\n" +
+	"\x10RESUME_FROM_HEAD\x10\x022\xc3\x10\n" +
 	"\x0fDeliveryService\x12|\n" +
 	"\x11CreateDestination\x122.elephant.distribution.v1.CreateDestinationRequest\x1a3.elephant.distribution.v1.CreateDestinationResponse\x12|\n" +
-	"\x11UpdateDestination\x122.elephant.distribution.v1.UpdateDestinationRequest\x1a3.elephant.distribution.v1.UpdateDestinationResponse\x12s\n" +
-	"\x0eGetDestination\x12/.elephant.distribution.v1.GetDestinationRequest\x1a0.elephant.distribution.v1.GetDestinationResponse\x12y\n" +
-	"\x10ListDestinations\x121.elephant.distribution.v1.ListDestinationsRequest\x1a2.elephant.distribution.v1.ListDestinationsResponse\x12|\n" +
+	"\x11UpdateDestination\x122.elephant.distribution.v1.UpdateDestinationRequest\x1a3.elephant.distribution.v1.UpdateDestinationResponse\x12x\n" +
+	"\x0eGetDestination\x12/.elephant.distribution.v1.GetDestinationRequest\x1a0.elephant.distribution.v1.GetDestinationResponse\"\x03\x90\x02\x01\x12~\n" +
+	"\x10ListDestinations\x121.elephant.distribution.v1.ListDestinationsRequest\x1a2.elephant.distribution.v1.ListDestinationsResponse\"\x03\x90\x02\x01\x12|\n" +
 	"\x11DeleteDestination\x122.elephant.distribution.v1.DeleteDestinationRequest\x1a3.elephant.distribution.v1.DeleteDestinationResponse\x12\x94\x01\n" +
 	"\x19SetDestinationCredentials\x12:.elephant.distribution.v1.SetDestinationCredentialsRequest\x1a;.elephant.distribution.v1.SetDestinationCredentialsResponse\x12\x7f\n" +
 	"\x12AttachSubscription\x123.elephant.distribution.v1.AttachSubscriptionRequest\x1a4.elephant.distribution.v1.AttachSubscriptionResponse\x12\x7f\n" +
 	"\x12DetachSubscription\x123.elephant.distribution.v1.DetachSubscriptionRequest\x1a4.elephant.distribution.v1.DetachSubscriptionResponse\x12\x7f\n" +
-	"\x12RewindSubscription\x123.elephant.distribution.v1.RewindSubscriptionRequest\x1a4.elephant.distribution.v1.RewindSubscriptionResponse\x12y\n" +
-	"\x10GetCatchupStatus\x121.elephant.distribution.v1.GetCatchupStatusRequest\x1a2.elephant.distribution.v1.GetCatchupStatusResponse\x12|\n" +
+	"\x12RewindSubscription\x123.elephant.distribution.v1.RewindSubscriptionRequest\x1a4.elephant.distribution.v1.RewindSubscriptionResponse\x12~\n" +
+	"\x10GetCatchupStatus\x121.elephant.distribution.v1.GetCatchupStatusRequest\x1a2.elephant.distribution.v1.GetCatchupStatusResponse\"\x03\x90\x02\x01\x12|\n" +
 	"\x11ResumeDestination\x122.elephant.distribution.v1.ResumeDestinationRequest\x1a3.elephant.distribution.v1.ResumeDestinationResponse\x12\x85\x01\n" +
 	"\x14SuspendSubscriptions\x125.elephant.distribution.v1.SuspendSubscriptionsRequest\x1a6.elephant.distribution.v1.SuspendSubscriptionsResponse\x12\x82\x01\n" +
 	"\x13ResumeSubscriptions\x124.elephant.distribution.v1.ResumeSubscriptionsRequest\x1a5.elephant.distribution.v1.ResumeSubscriptionsResponse\x12\x82\x01\n" +
 	"\x13SkipDeliveryMatcher\x124.elephant.distribution.v1.SkipDeliveryMatcherRequest\x1a5.elephant.distribution.v1.SkipDeliveryMatcherResponse\x12\x7f\n" +
-	"\x12RotateDeliveryKeys\x123.elephant.distribution.v1.RotateDeliveryKeysRequest\x1a4.elephant.distribution.v1.RotateDeliveryKeysResponse\x12\x8b\x01\n" +
-	"\x16ListDeliveryOperations\x127.elephant.distribution.v1.ListDeliveryOperationsRequest\x1a8.elephant.distribution.v1.ListDeliveryOperationsResponseBMZKgithub.com/ttab/elephant-public-api/elephant/distribution/v1;distributionv1b\x06proto3"
+	"\x12RotateDeliveryKeys\x123.elephant.distribution.v1.RotateDeliveryKeysRequest\x1a4.elephant.distribution.v1.RotateDeliveryKeysResponse\x12\x90\x01\n" +
+	"\x16ListDeliveryOperations\x127.elephant.distribution.v1.ListDeliveryOperationsRequest\x1a8.elephant.distribution.v1.ListDeliveryOperationsResponse\"\x03\x90\x02\x01BMZKgithub.com/ttab/elephant-public-api/elephant/distribution/v1;distributionv1b\x06proto3"
 
 var (
 	file_elephant_distribution_v1_delivery_proto_rawDescOnce sync.Once

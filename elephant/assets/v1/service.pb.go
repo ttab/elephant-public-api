@@ -2774,27 +2774,27 @@ const file_elephant_assets_v1_service_proto_rawDesc = "" +
 	"\fcontent_type\x18\x02 \x01(\tR\vcontentType\x12\x12\n" +
 	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x19\n" +
 	"\bmax_size\x18\x04 \x01(\x03R\amaxSize\x12#\n" +
-	"\rcanonical_ext\x18\x05 \x01(\tR\fcanonicalExt2\xaa\x02\n" +
+	"\rcanonical_ext\x18\x05 \x01(\tR\fcanonicalExt2\xaf\x02\n" +
 	"\vKeysService\x12g\n" +
-	"\x0eGetSigningKeys\x12).elephant.assets.v1.GetSigningKeysRequest\x1a*.elephant.assets.v1.GetSigningKeysResponse\x12^\n" +
-	"\vGetVariants\x12&.elephant.assets.v1.GetVariantsRequest\x1a'.elephant.assets.v1.GetVariantsResponse\x12R\n" +
-	"\aSignURL\x12\".elephant.assets.v1.SignURLRequest\x1a#.elephant.assets.v1.SignURLResponse2\x8b\a\n" +
+	"\x0eGetSigningKeys\x12).elephant.assets.v1.GetSigningKeysRequest\x1a*.elephant.assets.v1.GetSigningKeysResponse\x12c\n" +
+	"\vGetVariants\x12&.elephant.assets.v1.GetVariantsRequest\x1a'.elephant.assets.v1.GetVariantsResponse\"\x03\x90\x02\x01\x12R\n" +
+	"\aSignURL\x12\".elephant.assets.v1.SignURLRequest\x1a#.elephant.assets.v1.SignURLResponse2\x95\a\n" +
 	"\x11ManagementService\x12U\n" +
 	"\bTakedown\x12#.elephant.assets.v1.TakedownRequest\x1a$.elephant.assets.v1.TakedownResponse\x12p\n" +
 	"\x11RemoveSelectorPin\x12,.elephant.assets.v1.RemoveSelectorPinRequest\x1a-.elephant.assets.v1.RemoveSelectorPinResponse\x12j\n" +
 	"\x0fSetAudienceDeny\x12*.elephant.assets.v1.SetAudienceDenyRequest\x1a+.elephant.assets.v1.SetAudienceDenyResponse\x12m\n" +
-	"\x10WarmIntermediate\x12+.elephant.assets.v1.WarmIntermediateRequest\x1a,.elephant.assets.v1.WarmIntermediateResponse\x12s\n" +
-	"\x12ListMetadataFields\x12-.elephant.assets.v1.ListMetadataFieldsRequest\x1a..elephant.assets.v1.ListMetadataFieldsResponse\x12m\n" +
+	"\x10WarmIntermediate\x12+.elephant.assets.v1.WarmIntermediateRequest\x1a,.elephant.assets.v1.WarmIntermediateResponse\x12x\n" +
+	"\x12ListMetadataFields\x12-.elephant.assets.v1.ListMetadataFieldsRequest\x1a..elephant.assets.v1.ListMetadataFieldsResponse\"\x03\x90\x02\x01\x12m\n" +
 	"\x10AddMetadataField\x12+.elephant.assets.v1.AddMetadataFieldRequest\x1a,.elephant.assets.v1.AddMetadataFieldResponse\x12v\n" +
-	"\x13RemoveMetadataField\x12..elephant.assets.v1.RemoveMetadataFieldRequest\x1a/.elephant.assets.v1.RemoveMetadataFieldResponse\x12v\n" +
-	"\x13InspectCropMetadata\x12..elephant.assets.v1.InspectCropMetadataRequest\x1a/.elephant.assets.v1.InspectCropMetadataResponse2\xd9\x04\n" +
+	"\x13RemoveMetadataField\x12..elephant.assets.v1.RemoveMetadataFieldRequest\x1a/.elephant.assets.v1.RemoveMetadataFieldResponse\x12{\n" +
+	"\x13InspectCropMetadata\x12..elephant.assets.v1.InspectCropMetadataRequest\x1a/.elephant.assets.v1.InspectCropMetadataResponse\"\x03\x90\x02\x012\xe3\x04\n" +
 	"\x0eStorageService\x12a\n" +
 	"\fCreateUpload\x12'.elephant.assets.v1.CreateUploadRequest\x1a(.elephant.assets.v1.CreateUploadResponse\x12a\n" +
-	"\fCommitUpload\x12'.elephant.assets.v1.CommitUploadRequest\x1a(.elephant.assets.v1.CommitUploadResponse\x12U\n" +
-	"\bGetAsset\x12#.elephant.assets.v1.GetAssetRequest\x1a$.elephant.assets.v1.GetAssetResponse\x12^\n" +
+	"\fCommitUpload\x12'.elephant.assets.v1.CommitUploadRequest\x1a(.elephant.assets.v1.CommitUploadResponse\x12Z\n" +
+	"\bGetAsset\x12#.elephant.assets.v1.GetAssetRequest\x1a$.elephant.assets.v1.GetAssetResponse\"\x03\x90\x02\x01\x12^\n" +
 	"\vDeleteAsset\x12&.elephant.assets.v1.DeleteAssetRequest\x1a'.elephant.assets.v1.DeleteAssetResponse\x12a\n" +
-	"\fRestoreAsset\x12'.elephant.assets.v1.RestoreAssetRequest\x1a(.elephant.assets.v1.RestoreAssetResponse\x12g\n" +
-	"\x0eGetUploadTypes\x12).elephant.assets.v1.GetUploadTypesRequest\x1a*.elephant.assets.v1.GetUploadTypesResponseBAZ?github.com/ttab/elephant-public-api/elephant/assets/v1;assetsv1b\x06proto3"
+	"\fRestoreAsset\x12'.elephant.assets.v1.RestoreAssetRequest\x1a(.elephant.assets.v1.RestoreAssetResponse\x12l\n" +
+	"\x0eGetUploadTypes\x12).elephant.assets.v1.GetUploadTypesRequest\x1a*.elephant.assets.v1.GetUploadTypesResponse\"\x03\x90\x02\x01BAZ?github.com/ttab/elephant-public-api/elephant/assets/v1;assetsv1b\x06proto3"
 
 var (
 	file_elephant_assets_v1_service_proto_rawDescOnce sync.Once

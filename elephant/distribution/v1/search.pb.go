@@ -2332,10 +2332,10 @@ const file_elephant_distribution_v1_search_proto_rawDesc = "" +
 	"\x06fields\x18\x04 \x03(\v2&.elephant.distribution.v1.MappingFieldR\x06fields\"6\n" +
 	"\fMappingField\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
-	"\x04type\x18\x02 \x01(\tR\x04type2\xd5\x01\n" +
-	"\rSearchService\x12X\n" +
-	"\x05Query\x12&.elephant.distribution.v1.QueryRequest\x1a'.elephant.distribution.v1.QueryResponse\x12j\n" +
-	"\vGetMappings\x12,.elephant.distribution.v1.GetMappingsRequest\x1a-.elephant.distribution.v1.GetMappingsResponseBMZKgithub.com/ttab/elephant-public-api/elephant/distribution/v1;distributionv1b\x06proto3"
+	"\x04type\x18\x02 \x01(\tR\x04type2\xdf\x01\n" +
+	"\rSearchService\x12]\n" +
+	"\x05Query\x12&.elephant.distribution.v1.QueryRequest\x1a'.elephant.distribution.v1.QueryResponse\"\x03\x90\x02\x01\x12o\n" +
+	"\vGetMappings\x12,.elephant.distribution.v1.GetMappingsRequest\x1a-.elephant.distribution.v1.GetMappingsResponse\"\x03\x90\x02\x01BMZKgithub.com/ttab/elephant-public-api/elephant/distribution/v1;distributionv1b\x06proto3"
 
 var (
 	file_elephant_distribution_v1_search_proto_rawDescOnce sync.Once

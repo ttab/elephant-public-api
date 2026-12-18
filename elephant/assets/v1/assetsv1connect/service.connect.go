@@ -130,6 +130,7 @@ func NewKeysServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+KeysServiceGetVariantsProcedure,
 			connect.WithSchema(keysServiceMethods.ByName("GetVariants")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		signURL: connect.NewClient[v1.SignURLRequest, v1.SignURLResponse](
@@ -202,6 +203,7 @@ func NewKeysServiceHandler(svc KeysServiceHandler, opts ...connect.HandlerOption
 		KeysServiceGetVariantsProcedure,
 		svc.GetVariants,
 		connect.WithSchema(keysServiceMethods.ByName("GetVariants")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	keysServiceSignURLHandler := connect.NewUnaryHandler(
@@ -317,6 +319,7 @@ func NewManagementServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			httpClient,
 			baseURL+ManagementServiceListMetadataFieldsProcedure,
 			connect.WithSchema(managementServiceMethods.ByName("ListMetadataFields")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		addMetadataField: connect.NewClient[v1.AddMetadataFieldRequest, v1.AddMetadataFieldResponse](
@@ -335,6 +338,7 @@ func NewManagementServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			httpClient,
 			baseURL+ManagementServiceInspectCropMetadataProcedure,
 			connect.WithSchema(managementServiceMethods.ByName("InspectCropMetadata")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -467,6 +471,7 @@ func NewManagementServiceHandler(svc ManagementServiceHandler, opts ...connect.H
 		ManagementServiceListMetadataFieldsProcedure,
 		svc.ListMetadataFields,
 		connect.WithSchema(managementServiceMethods.ByName("ListMetadataFields")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	managementServiceAddMetadataFieldHandler := connect.NewUnaryHandler(
@@ -485,6 +490,7 @@ func NewManagementServiceHandler(svc ManagementServiceHandler, opts ...connect.H
 		ManagementServiceInspectCropMetadataProcedure,
 		svc.InspectCropMetadata,
 		connect.WithSchema(managementServiceMethods.ByName("InspectCropMetadata")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/elephant.assets.v1.ManagementService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -652,6 +658,7 @@ func NewStorageServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+StorageServiceGetAssetProcedure,
 			connect.WithSchema(storageServiceMethods.ByName("GetAsset")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		deleteAsset: connect.NewClient[v1.DeleteAssetRequest, v1.DeleteAssetResponse](
@@ -670,6 +677,7 @@ func NewStorageServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+StorageServiceGetUploadTypesProcedure,
 			connect.WithSchema(storageServiceMethods.ByName("GetUploadTypes")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -817,6 +825,7 @@ func NewStorageServiceHandler(svc StorageServiceHandler, opts ...connect.Handler
 		StorageServiceGetAssetProcedure,
 		svc.GetAsset,
 		connect.WithSchema(storageServiceMethods.ByName("GetAsset")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	storageServiceDeleteAssetHandler := connect.NewUnaryHandler(
@@ -835,6 +844,7 @@ func NewStorageServiceHandler(svc StorageServiceHandler, opts ...connect.Handler
 		StorageServiceGetUploadTypesProcedure,
 		svc.GetUploadTypes,
 		connect.WithSchema(storageServiceMethods.ByName("GetUploadTypes")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/elephant.assets.v1.StorageService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
